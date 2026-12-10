@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hunters Trip — 3D Summer Morning Hunting Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232e4a2b' stroke='%23e6a938' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23fff4d2' stroke-width='3'/%3E%3Cpath d='M32 8v12M32 44v12M8 32h12M44 32h12' stroke='%23ffd166' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <meta name="description" content="Hunters Trip: Explore a sunlit summer valley, hunt bison, swamp crocodiles, ducks and geese with your hunting dog, drive an ATV, customize your rifle & shotgun with realistic and silly mods, and mount trophies in your lodge." />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- TITLE SCREEN -->
+  <div id="title-screen" class="overlay-screen">
+    <div class="title-card">
+      <div class="title-badge">SUMMER MORNING EXPEDITION</div>
+      <h1 class="game-title">HUNTERS TRIP</h1>
+      <p class="title-sub">
+        Stalk plains bison, climb the swamp stand for crocodiles, hunt ducks &amp; geese with Buster your dog, cruise on your ATV, and trick out your rifle &amp; shotgun at the Lodge.
+      </p>
+
+      <div class="feature-pills">
+        <span>🏠 Trophy Lodge</span>
+        <span>🦬 Bison Plains</span>
+        <span>🐊 Croc Swamp Stand</span>
+        <span>🦆 Duck Blind &amp; Dog</span>
+        <span>🏍️ Drivable ATV</span>
+        <span>🔧 51 Gun Mods</span>
+      </div>
+
+      <div id="save-summary" class="save-summary hidden"></div>
+
+      <div class="title-actions">
+        <button id="btn-start" class="btn btn-primary btn-lg">Start Hunt</button>
+        <button id="btn-title-controls" class="btn btn-secondary">Controls</button>
+        <button id="btn-reset-save" class="btn btn-ghost">Reset Save</button>
+      </div>
+      <div id="reset-confirm" class="reset-confirm hidden">
+        <span>Erase cash, trophies &amp; unlocked mods?</span>
+        <button id="btn-reset-yes" class="btn btn-danger btn-sm">Yes, Reset</button>
+        <button id="btn-reset-no" class="btn btn-secondary btn-sm">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAMEPLAY HUD -->
+  <div id="hud" class="hidden">
+    <!-- Scope & Binoculars Overlays -->
+    <div id="scope-overlay" class="scope-overlay hidden">
+      <div id="scope-tint" class="scope-tint"></div>
+      <div id="scope-reticle" class="scope-reticle"></div>
+      <div id="scope-readout" class="scope-readout hidden"></div>
+    </div>
+
+    <!-- Center Crosshair & Hit Marker -->
+    <div id="crosshair" class="crosshair">
+      <span class="ch-line ch-top"></span>
+      <span class="ch-line ch-bottom"></span>
+      <span class="ch-line ch-left"></span>
+      <span class="ch-line ch-right"></span>
+      <span class="ch-dot"></span>
+    </div>
+    <div id="hit-marker" class="hit-marker hidden"></div>
+
+    <!-- Top Compass Bar -->
+    <div class="hud-top">
+      <div class="compass-bar">
+        <div id="compass-track" class="compass-track"></div>
+        <div class="compass-needle">▼</div>
+      </div>
+
+      <div class="hud-top-right">
+        <div id="hud-cash" class="cash-pill">$150</div>
+        <button id="btn-hud-map" class="hud-btn" title="Field Map (M)">🗺️ Map [M]</button>
+        <button id="btn-hud-gunsmith" class="hud-btn" title="Gunsmith Workbench (G)">🔧 Mods [G]</button>
+        <button id="btn-hud-journal" class="hud-btn" title="Journal &amp; Challenges">🏆 Journal</button>
+        <button id="btn-hud-help" class="hud-btn" title="Controls (H)">?</button>
+        <button id="btn-hud-mute" class="hud-btn" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Top-Center Toast Notifications -->
+    <div id="toast-stack" class="toast-stack"></div>
+
+    <!-- Click to Lock Pointer Helper Banner -->
+    <div id="lock-hint" class="lock-hint hidden">
+      Click anywhere to aim with mouse • Or use Arrow Keys / Drag to look • [ESC] for cursor
+    </div>
+
+    <!-- Bottom-Center Context Interact Prompt -->
+    <div id="interact-prompt" class="interact-prompt hidden"></div>
+
+    <!-- Bottom-Left Player & Dog Status -->
+    <div class="hud-bottom-left">
+      <div class="status-panel">
+        <div class="status-row">
+          <span id="hud-biome" class="biome-tag">Lodge</span>
+          <span id="hud-stance" class="stance-tag">Standing</span>
+          <span id="hud-breath" class="breath-tag hidden">Steady Breath</span>
+        </div>
+        <div class="stealth-row">
+          <span>Stealth</span>
+          <div class="stealth-meter"><div id="stealth-fill" class="stealth-fill"></div></div>
+        </div>
+        <div id="hud-dog" class="dog-line">🐕 Buster: Following • [T] Command</div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Weapon / ATV Panel -->
+    <div class="hud-bottom-right">
+      <div id="atv-panel" class="weapon-panel hidden">
+        <div class="weapon-title">🏍️ Trail ATV</div>
+        <div id="atv-speed" class="ammo-readout">0 mph</div>
+        <div class="mod-chips">
+          <span>[W/S] Drive</span>
+          <span>[A/D] Steer</span>
+          <span>[F] Horn</span>
+          <span>[V] View</span>
+          <span>[E] Dismount</span>
+        </div>
+      </div>
+
+      <div id="weapon-panel" class="weapon-panel">
+        <div class="slot-switcher">
+          <button id="slot-btn-rifle" class="slot-btn active">[1] Rifle</button>
+          <button id="slot-btn-shotgun" class="slot-btn">[2] Shotgun</button>
+          <button id="slot-btn-binocs" class="slot-btn">[3] Binocs</button>
+        </div>
+        <div id="weapon-name" class="weapon-title">Trailblazer Bolt Rifle</div>
+        <div id="ammo-readout" class="ammo-readout">4 / 4</div>
+        <div id="active-mods-chips" class="mod-chips"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GUNSMITH WORKBENCH OVERLAY (Left 58% shows live 3D rotating gun!) -->
+  <div id="gunsmith-modal" class="gunsmith-overlay hidden">
+    <div id="gunsmith-orbit-zone" class="gunsmith-orbit-zone">
+      <div class="orbit-hint">Drag to spin 360° • Test Fire to preview sights &amp; silly sounds!</div>
+      <div class="workbench-left-actions">
+        <button id="btn-test-fire" class="btn btn-amber">💥 Test Fire!</button>
+        <button id="btn-toggle-spin" class="btn btn-secondary btn-sm">Auto-Spin: ON</button>
+      </div>
+    </div>
+
+    <div class="gunsmith-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Gunsmith Workbench</h2>
+          <p class="panel-sub">Mix realistic hunting gear &amp; silly fun mods</p>
+        </div>
+        <div class="header-right">
+          <span id="gs-cash" class="cash-pill">$150</span>
+          <button id="btn-close-gunsmith" class="btn btn-secondary btn-sm">Done [G]</button>
+        </div>
+      </div>
+
+      <div class="gs-weapon-tabs">
+        <button id="gs-tab-rifle" class="gs-tab active">Trailblazer Rifle</button>
+        <button id="gs-tab-shotgun" class="gs-tab">Marshland Shotgun</button>
+      </div>
+
+      <div class="gs-filter-row">
+        <button data-filter="all" class="filter-pill active">All Mods</button>
+        <button data-filter="realistic" class="filter-pill">Realistic</button>
+        <button data-filter="silly" class="filter-pill">🤪 Silly Mods</button>
+      </div>
+
+      <div id="gs-slot-tabs" class="gs-slot-tabs"></div>
+
+      <div id="gs-stats" class="gs-stats"></div>
+
+      <div id="gs-mod-list" class="gs-mod-list"></div>
+    </div>
+  </div>
+
+  <!-- HARVEST MODAL -->
+  <div id="harvest-modal" class="modal-backdrop hidden">
+    <div class="modal-card harvest-card">
+      <div id="harvest-medal-badge" class="medal-badge">GOLD TROPHY</div>
+      <h2 id="harvest-species">American Bison</h2>
+      <div id="harvest-details" class="harvest-grid"></div>
+      <div id="harvest-bonuses" class="harvest-bonuses"></div>
+      <div class="harvest-actions">
+        <button id="btn-harvest-sell" class="btn btn-primary btn-lg">💰 Skin &amp; Sell (+$150)</button>
+        <button id="btn-harvest-mount" class="btn btn-amber btn-lg">🏆 Mount Trophy in Lodge</button>
+      </div>
+      <p id="harvest-lodge-note" class="modal-note"></p>
+    </div>
+  </div>
+
+  <!-- FIELD MAP MODAL -->
+  <div id="map-modal" class="modal-backdrop hidden">
+    <div class="modal-card map-card">
+      <div class="panel-header">
+        <h2>Hunters Trip — Valley Field Map</h2>
+        <button id="btn-close-map" class="btn btn-secondary btn-sm">Close [M]</button>
+      </div>
+      <div class="map-body">
+        <canvas id="field-map-canvas" width="440" height="440"></canvas>
+        <div class="map-sidebar">
+          <h3>Fast Travel</h3>
+          <p class="panel-sub">Jump directly to any hunting area (or ride your ATV along the trails!):</p>
+          <button data-travel="lodge" class="btn btn-secondary travel-btn">🏠 Hunting Lodge</button>
+          <button data-travel="plains" class="btn btn-secondary travel-btn">🦬 Bison Plains</button>
+          <button data-travel="duckBlind" class="btn btn-secondary travel-btn">🦆 Lake Duck Blind</button>
+          <button data-travel="swampStand" class="btn btn-secondary travel-btn">🐊 Croc Swamp Stand</button>
+
+          <div class="map-legend">
+            <div><span class="dot dot-player"></span> You &amp; View Cone</div>
+            <div><span class="dot dot-atv"></span> Red Trail ATV</div>
+            <div><span class="dot dot-dog"></span> Buster (Hunting Dog)</div>
+            <div><span class="dot dot-downed"></span> Downed Animal</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOURNAL & CHALLENGES MODAL -->
+  <div id="journal-modal" class="modal-backdrop hidden">
+    <div class="modal-card journal-card">
+      <div class="panel-header">
+        <h2>Hunter's Journal &amp; Lodge Trophies</h2>
+        <button id="btn-close-journal" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <div id="journal-stats" class="journal-stats"></div>
+      <h3>Challenges (Bonus Cash)</h3>
+      <div id="journal-challenges" class="journal-list"></div>
+      <h3>Mounted Lodge Trophies (<span id="trophy-count">0</span>/12)</h3>
+      <div id="journal-trophies" class="trophy-grid"></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS / HELP MODAL -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card help-card">
+      <div class="panel-header">
+        <h2>Controls &amp; Field Guide</h2>
+        <button id="btn-close-help" class="btn btn-secondary btn-sm">Resume</button>
+      </div>
+      <div class="controls-grid">
+        <div><kbd>W A S D</kbd> Move / Drive ATV</div>
+        <div><kbd>Mouse</kbd> Aim &amp; Look (or Arrow Keys)</div>
+        <div><kbd>Left Click</kbd> / <kbd>Space</kbd> Fire Gun</div>
+        <div><kbd>Right Click</kbd> Aim Down Sights / Scope</div>
+        <div><kbd>Shift</kbd> Sprint (or Steady Breath in Scope)</div>
+        <div><kbd>C</kbd> Crouch &nbsp;|&nbsp; <kbd>Z</kbd> / <kbd>X</kbd> Prone</div>
+        <div><kbd>1</kbd> Rifle &nbsp;|&nbsp; <kbd>2</kbd> Shotgun &nbsp;|&nbsp; <kbd>3</kbd> Binoculars</div>
+        <div><kbd>R</kbd> Reload &nbsp;|&nbsp; <kbd>Q</kbd> Animal Call</div>
+        <div><kbd>E</kbd> Harvest / Lodge / Ladder / Blind / ATV</div>
+        <div><kbd>T</kbd> Whistle Buster (Follow / Stay / Fetch)</div>
+        <div><kbd>G</kbd> Gunsmith Mods &nbsp;|&nbsp; <kbd>M</kbd> Field Map</div>
+        <div><kbd>F</kbd> ATV Horn &nbsp;|&nbsp; <kbd>V</kbd> ATV Camera View</div>
+      </div>
+      <div class="tip-box">
+        <strong>Pro Hunter Tips:</strong>
+        <ul>
+          <li><strong>Bison (Plains):</strong> Go prone (<kbd>Z</kbd>) or use a Bipod &amp; 4x/8x Scope. Aim for the shoulder/chest for a Vital Shot!</li>
+          <li><strong>Crocodiles (Swamp):</strong> Climb the ladder (<kbd>E</kbd>) into the Swamp Hunting Stand for a clear elevated view.</li>
+          <li><strong>Ducks &amp; Geese (Lake):</strong> Step into the Duck Blind with your Shotgun, press <kbd>Q</kbd> to call birds closer, and Buster will fetch every bird you drop!</li>
+        </ul>
+      </div>
+      <div class="help-footer">
+        <button id="btn-help-resume" class="btn btn-primary">Back to Hunt</button>
+        <button id="btn-return-title" class="btn btn-secondary">Title Screen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TROPHY INSPECTION POPUP -->
+  <div id="trophy-inspect-modal" class="modal-backdrop hidden">
+    <div class="modal-card inspect-card">
+      <div id="inspect-medal" class="medal-badge">GOLD</div>
+      <h2 id="inspect-title">American Bison</h2>
+      <p id="inspect-meta" class="panel-sub"></p>
+      <div class="help-footer">
+        <button id="btn-close-inspect" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "hunters-trip",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hunters Trip - Low-poly 3D summer morning hunting simulator",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
