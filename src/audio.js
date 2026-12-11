@@ -14,6 +14,13 @@ class SoundEngine {
     this.atvOsc = null;
     this.atvOsc2 = null;
     this.atvGain = null;
+
+    this.boatOsc = null;
+    this.boatGain = null;
+
+    this.heliOsc = null;
+    this.heliLfo = null;
+    this.heliGain = null;
   }
 
   ensureReady() {
@@ -41,6 +48,8 @@ class SoundEngine {
 
       this._setupAmbience();
       this._setupAtvEngine();
+      this._setupBoatEngine();
+      this._setupHeliEngine();
       this.initialized = true;
       return true;
     } catch {
@@ -101,6 +110,48 @@ class SoundEngine {
     this.atvOsc2.start();
   }
 
+  _setupBoatEngine() {
+    if (!this.ctx) return;
+    this.boatOsc = this.ctx.createOscillator();
+    this.boatOsc.type = 'sawtooth';
+    this.boatOsc.frequency.value = 42;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 180;
+    this.boatGain = this.ctx.createGain();
+    this.boatGain.gain.value = 0;
+    this.boatOsc.connect(filt);
+    filt.connect(this.boatGain);
+    this.boatGain.connect(this.master);
+    this.boatOsc.start();
+  }
+
+  _setupHeliEngine() {
+    if (!this.ctx) return;
+    this.heliOsc = this.ctx.createOscillator();
+    this.heliOsc.type = 'triangle';
+    this.heliOsc.frequency.value = 62;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 210;
+    this.heliGain = this.ctx.createGain();
+    this.heliGain.gain.value = 0;
+
+    this.heliLfo = this.ctx.createOscillator();
+    this.heliLfo.type = 'sine';
+    this.heliLfo.frequency.value = 11.5;
+    const lfoGain = this.ctx.createGain();
+    lfoGain.gain.value = 0.06;
+    this.heliLfo.connect(lfoGain);
+    lfoGain.connect(this.heliGain.gain);
+
+    this.heliOsc.connect(filt);
+    filt.connect(this.heliGain);
+    this.heliGain.connect(this.master);
+    this.heliOsc.start();
+    this.heliLfo.start();
+  }
+
   updateAtvEngine(active, speedRatio = 0) {
     if (!this.ctx || !this.atvGain) return;
     const now = this.ctx.currentTime;
@@ -113,6 +164,31 @@ class SoundEngine {
     this.atvOsc.frequency.setTargetAtTime(baseFreq, now, 0.06);
     this.atvOsc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.06);
     this.atvGain.gain.setTargetAtTime(0.09 + clamped * 0.09, now, 0.08);
+  }
+
+  updateBoatEngine(active, speedRatio = 0) {
+    if (!this.ctx || !this.boatGain) return;
+    const now = this.ctx.currentTime;
+    if (!active) {
+      this.boatGain.gain.setTargetAtTime(0, now, 0.08);
+      return;
+    }
+    const clamped = Math.max(0, Math.min(1, speedRatio));
+    this.boatOsc.frequency.setTargetAtTime(38 + clamped * 52, now, 0.08);
+    this.boatGain.gain.setTargetAtTime(0.06 + clamped * 0.08, now, 0.08);
+  }
+
+  updateHeliEngine(active, throttle = 0) {
+    if (!this.ctx || !this.heliGain) return;
+    const now = this.ctx.currentTime;
+    if (!active) {
+      this.heliGain.gain.setTargetAtTime(0, now, 0.12);
+      return;
+    }
+    const t = Math.max(0, Math.min(1, throttle));
+    this.heliOsc.frequency.setTargetAtTime(55 + t * 26, now, 0.1);
+    this.heliLfo.frequency.setTargetAtTime(10 + t * 6, now, 0.1);
+    this.heliGain.gain.setTargetAtTime(0.09 + t * 0.06, now, 0.1);
   }
 
   updateAmbience(dt, biome) {
@@ -588,18 +664,46 @@ class SoundEngine {
       g.connect(this.master);
       o.start(now);
       o.stop(now + 0.23);
-    } else if (species === 'bison') {
+    } else if (species === 'bison' || species === 'buffalo') {
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = 'sawtooth';
-      o.frequency.setValueAtTime(92, now);
-      o.frequency.linearRampToValueAtTime(68, now + 0.45);
+      o.frequency.setValueAtTime(species === 'buffalo' ? 78 : 92, now);
+      o.frequency.linearRampToValueAtTime(58, now + 0.45);
       g.gain.setValueAtTime(0.18, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
       o.connect(g);
       g.connect(this.master);
       o.start(now);
       o.stop(now + 0.5);
+    } else if (species === 'moose' || species === 'wildebeest') {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(species === 'moose' ? 115 : 165, now);
+      o.frequency.linearRampToValueAtTime(species === 'moose' ? 84 : 130, now + 0.38);
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(now);
+      o.stop(now + 0.45);
+    } else if (species === 'bear' || species === 'lion' || species === 'tiger') {
+      const o = this.ctx.createOscillator();
+      const filt = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(species === 'lion' ? 105 : 130, now);
+      o.frequency.exponentialRampToValueAtTime(54, now + 0.55);
+      filt.type = 'lowpass';
+      filt.frequency.value = 380;
+      g.gain.setValueAtTime(0.24, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      o.connect(filt);
+      filt.connect(g);
+      g.connect(this.master);
+      o.start(now);
+      o.stop(now + 0.62);
     } else if (species === 'croc') {
       if (this.noiseBuffer) {
         const n = this.ctx.createBufferSource();

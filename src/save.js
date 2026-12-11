@@ -46,6 +46,20 @@ export const CHALLENGES = [
     check: (s) => s.stats.croc >= 1
   },
   {
+    id: 'moose_bear',
+    title: 'Northwoods Tracker',
+    desc: 'Harvest a Moose and a Black Bear.',
+    reward: 160,
+    check: (s) => s.stats.moose >= 1 && s.stats.bear >= 1
+  },
+  {
+    id: 'safari_big_four',
+    title: 'Safari Explorer',
+    desc: 'Harvest a Wildebeest, Cape Buffalo, Lion, or Tiger.',
+    reward: 180,
+    check: (s) => (s.stats.wildebeest + s.stats.buffalo + s.stats.lion + s.stats.tiger) >= 2
+  },
+  {
     id: 'good_boy',
     title: 'Good Boy, Buster!',
     desc: 'Have your dog retrieve 3 Ducks or Geese.',
@@ -78,13 +92,14 @@ export const CHALLENGES = [
     title: 'Master Gunsmith',
     desc: 'Unlock 8 total gun mods.',
     reward: 200,
-    check: (s) => s.unlockedMods.length >= 16 // 8 defaults + 8 bought
+    check: (s) => s.unlockedMods.length >= 16
   }
 ];
 
 export function createDefaultSave() {
   return {
-    version: 1,
+    version: 2,
+    currentMap: 'valley',
     cash: 150,
     unlockedMods: [
       'optic_iron',
@@ -109,6 +124,12 @@ export function createDefaultSave() {
       croc: 0,
       duck: 0,
       goose: 0,
+      moose: 0,
+      bear: 0,
+      wildebeest: 0,
+      buffalo: 0,
+      lion: 0,
+      tiger: 0,
       vitalShots: 0,
       moneyEarned: 0,
       shotsFired: 0
@@ -128,6 +149,7 @@ export function loadSave() {
     return {
       ...base,
       ...parsed,
+      currentMap: ['valley', 'safari', 'canada'].includes(parsed.currentMap) ? parsed.currentMap : 'valley',
       unlockedMods: Array.from(new Set([...base.unlockedMods, ...(parsed.unlockedMods || [])])),
       loadout: {
         rifle: { ...base.loadout.rifle, ...(parsed.loadout?.rifle || {}) },
@@ -146,7 +168,7 @@ export function writeSave(state) {
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage failures (private browsing / restricted file:// context)
+    // Ignore storage failures
   }
 }
 

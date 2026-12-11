@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight, WATER_Y, LANDMARKS } from './world.js';
+import { getTexture } from './textures.js';
 import { sound } from './audio.js';
 
 export const SPECIES_INFO = {
@@ -15,13 +16,13 @@ export const SPECIES_INFO = {
     bodyLocalOffset: new THREE.Vector3(0, 1.25, 0)
   },
   croc: {
-    label: 'Swamp Crocodile',
-    minKg: 170,
-    maxKg: 480,
-    baseCash: 145,
+    label: 'Crocodile',
+    minKg: 180,
+    maxKg: 520,
+    baseCash: 155,
     hp: 90,
-    vitalRadius: 0.55,
-    bodyRadius: 1.25,
+    vitalRadius: 0.58,
+    bodyRadius: 1.32,
     vitalLocalOffset: new THREE.Vector3(0, 0.38, 0.65),
     bodyLocalOffset: new THREE.Vector3(0, 0.35, 0)
   },
@@ -46,142 +47,482 @@ export const SPECIES_INFO = {
     bodyRadius: 1.55,
     vitalLocalOffset: new THREE.Vector3(0, 0.12, 0.1),
     bodyLocalOffset: new THREE.Vector3(0, 0.1, 0)
+  },
+  moose: {
+    label: 'Bull Moose',
+    minKg: 420,
+    maxKg: 720,
+    baseCash: 175,
+    hp: 110,
+    vitalRadius: 0.75,
+    bodyRadius: 1.5,
+    vitalLocalOffset: new THREE.Vector3(0, 1.55, 0.55),
+    bodyLocalOffset: new THREE.Vector3(0, 1.48, 0)
+  },
+  bear: {
+    label: 'Black Bear',
+    minKg: 140,
+    maxKg: 310,
+    baseCash: 165,
+    hp: 95,
+    vitalRadius: 0.68,
+    bodyRadius: 1.32,
+    vitalLocalOffset: new THREE.Vector3(0, 0.95, 0.45),
+    bodyLocalOffset: new THREE.Vector3(0, 0.9, 0)
+  },
+  wildebeest: {
+    label: 'Wildebeest',
+    minKg: 165,
+    maxKg: 275,
+    baseCash: 140,
+    hp: 82,
+    vitalRadius: 0.62,
+    bodyRadius: 1.28,
+    vitalLocalOffset: new THREE.Vector3(0, 1.12, 0.45),
+    bodyLocalOffset: new THREE.Vector3(0, 1.05, 0)
+  },
+  buffalo: {
+    label: 'Cape Buffalo',
+    minKg: 580,
+    maxKg: 910,
+    baseCash: 195,
+    hp: 120,
+    vitalRadius: 0.74,
+    bodyRadius: 1.48,
+    vitalLocalOffset: new THREE.Vector3(0, 1.28, 0.52),
+    bodyLocalOffset: new THREE.Vector3(0, 1.2, 0)
+  },
+  lion: {
+    label: 'African Lion',
+    minKg: 160,
+    maxKg: 250,
+    baseCash: 220,
+    hp: 95,
+    vitalRadius: 0.62,
+    bodyRadius: 1.28,
+    vitalLocalOffset: new THREE.Vector3(0, 0.92, 0.45),
+    bodyLocalOffset: new THREE.Vector3(0, 0.88, 0)
+  },
+  tiger: {
+    label: 'Bengal Tiger',
+    minKg: 180,
+    maxKg: 270,
+    baseCash: 235,
+    hp: 100,
+    vitalRadius: 0.64,
+    bodyRadius: 1.32,
+    vitalLocalOffset: new THREE.Vector3(0, 0.94, 0.45),
+    bodyLocalOffset: new THREE.Vector3(0, 0.9, 0)
   }
 };
 
+function addJointedLeg(root, x, hipY, z, len, rTop, rBot, furMat, footMat) {
+  const lp = new THREE.Group();
+  lp.position.set(x, hipY, z);
+  const limb = new THREE.Mesh(new THREE.CapsuleGeometry(rTop, len * 0.65, 6, 8), furMat);
+  limb.position.y = -len * 0.45;
+  limb.castShadow = true;
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(rBot * 0.95, rBot * 1.1, len * 0.2, 8), footMat);
+  foot.position.set(0, -len * 0.88, 0.02);
+  lp.add(limb, foot);
+  root.add(lp);
+  return lp;
+}
+
 function buildBisonMesh() {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x5d391e, flatShading: true });
-  const shaggyMat = new THREE.MeshLambertMaterial({ color: 0x331d0f, flatShading: true });
-  const hornMat = new THREE.MeshLambertMaterial({ color: 0xe6dcc2, flatShading: true });
-  const hoofMat = new THREE.MeshLambertMaterial({ color: 0x1d1714, flatShading: true });
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('bisonFur'), roughness: 0.9 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x29180d, roughness: 0.92 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0xe3d8be, roughness: 0.45 });
+  const hoofMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.6 });
 
-  // Torso & iconic shoulder hump
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.05, 1.85), bodyMat);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.05, 8, 12), furMat);
+  torso.rotation.x = Math.PI / 2;
   torso.position.set(0, 1.18, -0.15);
   torso.castShadow = true;
 
-  const hump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.84, 0), shaggyMat);
-  hump.scale.set(0.92, 1.05, 0.95);
-  hump.position.set(0, 1.52, 0.45);
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), darkMat);
+  hump.scale.set(0.86, 1.08, 1.05);
+  hump.position.set(0, 1.42, 0.42);
   hump.castShadow = true;
 
-  // Head + beard
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 1.25, 0.98);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.68, 0.62), shaggyMat);
-  head.position.set(0, -0.05, 0.28);
+  headPivot.position.set(0, 1.24, 0.96);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), darkMat);
+  head.scale.set(0.9, 1.05, 1.12);
+  head.position.set(0, -0.04, 0.28);
   head.castShadow = true;
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.3), hoofMat);
-  snout.position.set(0, -0.22, 0.56);
-  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 5), shaggyMat);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), hoofMat);
+  snout.position.set(0, -0.2, 0.56);
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 7), darkMat);
   beard.rotation.x = Math.PI;
-  beard.position.set(0, -0.44, 0.38);
+  beard.position.set(0, -0.42, 0.36);
   headPivot.add(head, snout, beard);
 
   [-1, 1].forEach((s) => {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.42, 5), hornMat);
-    horn.position.set(s * 0.38, 0.24, 0.25);
-    horn.rotation.z = -s * 0.65;
-    horn.rotation.x = 0.25;
+    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 7, 10, Math.PI * 0.72), hornMat);
+    horn.position.set(s * 0.28, 0.12, 0.26);
+    horn.rotation.y = s === 1 ? -Math.PI / 2 : Math.PI / 2;
+    horn.rotation.x = -0.3;
     headPivot.add(horn);
   });
 
-  // 4 Animated legs
-  const legs = [];
-  const legCoords = [
-    [-0.38, 0.52, 0.56],
-    [0.38, 0.52, 0.56],
-    [-0.36, 0.52, -0.78],
-    [0.36, 0.52, -0.78]
+  const legs = [
+    addJointedLeg(g, -0.36, 0.92, 0.54, 0.92, 0.14, 0.11, darkMat, hoofMat),
+    addJointedLeg(g, 0.36, 0.92, 0.54, 0.92, 0.14, 0.11, darkMat, hoofMat),
+    addJointedLeg(g, -0.34, 0.92, -0.74, 0.92, 0.13, 0.1, furMat, hoofMat),
+    addJointedLeg(g, 0.34, 0.92, -0.74, 0.92, 0.13, 0.1, furMat, hoofMat)
   ];
-  legCoords.forEach(([lx, ly, lz]) => {
-    const legPivot = new THREE.Group();
-    legPivot.position.set(lx, 0.85, lz);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.78, 0.28), shaggyMat);
-    leg.position.set(0, -0.39, 0);
-    leg.castShadow = true;
-    const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.28), hoofMat);
-    hoof.position.set(0, -0.78, 0.02);
-    legPivot.add(leg, hoof);
-    g.add(legPivot);
-    legs.push(legPivot);
-  });
 
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.55, 5), shaggyMat);
-  tail.position.set(0, 1.25, -1.16);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.025, 0.56, 6), darkMat);
+  tail.position.set(0, 1.24, -1.16);
   tail.rotation.x = -0.35;
 
   g.add(torso, hump, headPivot, tail);
   return { root: g, legs, headPivot, wings: [], tail };
 }
 
+function buildMooseMesh() {
+  const g = new THREE.Group();
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('mooseFur'), roughness: 0.88 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x6b5846, roughness: 0.88 });
+  const hoofMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.6 });
+  const antlerMat = new THREE.MeshStandardMaterial({ color: 0xe3d6bd, roughness: 0.55 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1.12, 8, 12), furMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.position.set(0, 1.48, -0.1);
+  torso.castShadow = true;
+
+  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), furMat);
+  shoulder.scale.set(0.9, 1.1, 1.0);
+  shoulder.position.set(0, 1.66, 0.45);
+  shoulder.castShadow = true;
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.68, 0.96);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.56, 10), furMat);
+  neck.rotation.x = 0.82;
+  neck.position.set(0, -0.02, 0.18);
+  const skull = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.38, 6, 8), furMat);
+  skull.rotation.x = Math.PI / 2 + 0.3;
+  skull.position.set(0, 0.08, 0.54);
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), furMat);
+  muzzle.scale.set(0.95, 0.85, 1.25);
+  muzzle.position.set(0, -0.02, 0.78);
+  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 6), furMat);
+  bell.rotation.x = Math.PI;
+  bell.position.set(0, -0.22, 0.34);
+  headPivot.add(neck, skull, muzzle, bell);
+
+  // Sweeping Palmate Moose Antlers with Tines
+  [-1, 1].forEach((s) => {
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.35, 6), antlerMat);
+    beam.position.set(s * 0.24, 0.3, 0.38);
+    beam.rotation.z = -s * 0.85;
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.055, 0.32), antlerMat);
+    palm.position.set(s * 0.52, 0.44, 0.36);
+    palm.rotation.z = s * 0.42;
+    palm.rotation.y = s * 0.2;
+    headPivot.add(beam, palm);
+    for (let t = 0; t < 3; t++) {
+      const tine = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.22, 5), antlerMat);
+      tine.position.set(s * (0.52 + t * 0.09), 0.56 + t * 0.03, 0.25 + t * 0.11);
+      tine.rotation.z = -s * 0.3;
+      headPivot.add(tine);
+    }
+  });
+
+  const legs = [
+    addJointedLeg(g, -0.32, 1.24, 0.52, 1.24, 0.11, 0.09, legMat, hoofMat),
+    addJointedLeg(g, 0.32, 1.24, 0.52, 1.24, 0.11, 0.09, legMat, hoofMat),
+    addJointedLeg(g, -0.3, 1.24, -0.68, 1.24, 0.11, 0.09, legMat, hoofMat),
+    addJointedLeg(g, 0.3, 1.24, -0.68, 1.24, 0.11, 0.09, legMat, hoofMat)
+  ];
+
+  g.add(torso, shoulder, headPivot);
+  return { root: g, legs, headPivot, wings: [], tail: null };
+}
+
+function buildBearMesh() {
+  const g = new THREE.Group();
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('bearFur'), roughness: 0.9 });
+  const muzzleMat = new THREE.MeshStandardMaterial({ color: 0x876847, roughness: 0.82 });
+  const clawMat = new THREE.MeshStandardMaterial({ color: 0x141212, roughness: 0.5 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 0.88, 8, 12), furMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.position.set(0, 0.88, -0.05);
+  torso.castShadow = true;
+
+  const rump = new THREE.Mesh(new THREE.SphereGeometry(0.54, 10, 8), furMat);
+  rump.position.set(0, 0.9, -0.4);
+  rump.castShadow = true;
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.98, 0.72);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), furMat);
+  head.position.set(0, 0.02, 0.18);
+  head.castShadow = true;
+  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.26, 8), muzzleMat);
+  snout.rotation.x = Math.PI / 2;
+  snout.position.set(0, -0.05, 0.44);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), clawMat);
+  nose.position.set(0, -0.02, 0.56);
+  headPivot.add(head, snout, nose);
+
+  [-1, 1].forEach((s) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), furMat);
+    ear.position.set(s * 0.22, 0.25, 0.14);
+    headPivot.add(ear);
+  });
+
+  const legs = [
+    addJointedLeg(g, -0.34, 0.72, 0.45, 0.72, 0.16, 0.14, furMat, clawMat),
+    addJointedLeg(g, 0.34, 0.72, 0.45, 0.72, 0.16, 0.14, furMat, clawMat),
+    addJointedLeg(g, -0.34, 0.72, -0.52, 0.72, 0.16, 0.14, furMat, clawMat),
+    addJointedLeg(g, 0.34, 0.72, -0.52, 0.72, 0.16, 0.14, furMat, clawMat)
+  ];
+
+  g.add(torso, rump, headPivot);
+  return { root: g, legs, headPivot, wings: [], tail: null };
+}
+
+function buildWildebeestMesh() {
+  const g = new THREE.Group();
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('wildebeestFur'), roughness: 0.88 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x211d1a, roughness: 0.9 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0x38322c, roughness: 0.5 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.95, 8, 12), furMat);
+  torso.rotation.x = Math.PI / 2 - 0.12; // Iconic sloped wildebeest back!
+  torso.position.set(0, 1.06, -0.05);
+  torso.castShadow = true;
+
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.6), darkMat);
+  mane.position.set(0, 1.38, 0.45);
+  mane.rotation.x = 0.55;
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.18, 0.78);
+  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.32, 6, 8), darkMat);
+  head.rotation.x = Math.PI / 2 + 0.55;
+  head.position.set(0, -0.06, 0.25);
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 6), darkMat);
+  beard.rotation.x = Math.PI;
+  beard.position.set(0, -0.26, 0.18);
+  headPivot.add(head, beard);
+
+  [-1, 1].forEach((s) => {
+    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.036, 7, 10, Math.PI * 0.82), hornMat);
+    horn.position.set(s * 0.22, 0.14, 0.18);
+    horn.rotation.y = s * Math.PI * 0.35;
+    headPivot.add(horn);
+  });
+
+  const legs = [
+    addJointedLeg(g, -0.26, 0.92, 0.45, 0.92, 0.09, 0.075, furMat, darkMat),
+    addJointedLeg(g, 0.26, 0.92, 0.45, 0.92, 0.09, 0.075, furMat, darkMat),
+    addJointedLeg(g, -0.24, 0.84, -0.58, 0.84, 0.09, 0.075, furMat, darkMat),
+    addJointedLeg(g, 0.24, 0.84, -0.58, 0.84, 0.09, 0.075, furMat, darkMat)
+  ];
+
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.55, 6), darkMat);
+  tail.position.set(0, 1.0, -0.88);
+  tail.rotation.x = -0.3;
+
+  g.add(torso, mane, headPivot, tail);
+  return { root: g, legs, headPivot, wings: [], tail };
+}
+
+function buildBuffaloMesh() {
+  const g = new THREE.Group();
+  const hideMat = new THREE.MeshStandardMaterial({ map: getTexture('buffaloHide'), roughness: 0.82 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0x36312d, roughness: 0.45 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.56, 1.08, 8, 12), hideMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.position.set(0, 1.15, -0.05);
+  torso.castShadow = true;
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.18, 0.88);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), hideMat);
+  head.scale.set(0.95, 0.95, 1.25);
+  head.position.set(0, -0.04, 0.25);
+  const boss = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.22), hornMat);
+  boss.position.set(0, 0.2, 0.24);
+  headPivot.add(head, boss);
+
+  [-1, 1].forEach((s) => {
+    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 7, 10, Math.PI * 0.88), hornMat);
+    horn.position.set(s * 0.36, 0.16, 0.24);
+    horn.rotation.y = s * Math.PI * 0.45;
+    horn.rotation.x = 0.2;
+    headPivot.add(horn);
+  });
+
+  const legs = [
+    addJointedLeg(g, -0.34, 0.88, 0.5, 0.88, 0.14, 0.11, hideMat, hornMat),
+    addJointedLeg(g, 0.34, 0.88, 0.5, 0.88, 0.14, 0.11, hideMat, hornMat),
+    addJointedLeg(g, -0.34, 0.88, -0.64, 0.88, 0.14, 0.11, hideMat, hornMat),
+    addJointedLeg(g, 0.34, 0.88, -0.64, 0.88, 0.14, 0.11, hideMat, hornMat)
+  ];
+
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.62, 6), hideMat);
+  tail.position.set(0, 1.18, -1.04);
+  tail.rotation.x = -0.3;
+
+  g.add(torso, headPivot, tail);
+  return { root: g, legs, headPivot, wings: [], tail };
+}
+
+function buildBigCatMesh(isTiger) {
+  const g = new THREE.Group();
+  const coatMat = new THREE.MeshStandardMaterial({
+    map: getTexture(isTiger ? 'tigerStripes' : 'lionFur'),
+    roughness: 0.78
+  });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: isTiger ? 0xf5efe6 : 0xebd6af, roughness: 0.82 });
+  const maneMat = new THREE.MeshStandardMaterial({ color: 0x693e16, roughness: 0.92 });
+  const noseMat = new THREE.MeshStandardMaterial({ color: 0x261d1a, roughness: 0.5 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.92, 8, 12), coatMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.position.set(0, 0.82, -0.05);
+  torso.castShadow = true;
+
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), bellyMat);
+  chest.position.set(0, 0.72, 0.42);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.94, 0.72);
+  if (!isTiger) {
+    const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 1), maneMat);
+    mane.scale.set(0.95, 1.08, 0.85);
+    mane.position.set(0, 0.02, 0.06);
+    mane.castShadow = true;
+    headPivot.add(mane);
+  }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), coatMat);
+  head.position.set(0, 0.02, 0.22);
+  head.castShadow = true;
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.2), bellyMat);
+  snout.position.set(0, -0.05, 0.42);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), noseMat);
+  nose.position.set(0, -0.01, 0.52);
+  headPivot.add(head, snout, nose);
+
+  [-1, 1].forEach((s) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), coatMat);
+    ear.position.set(s * 0.18, 0.2, 0.18);
+    headPivot.add(ear);
+  });
+
+  const legs = [
+    addJointedLeg(g, -0.24, 0.72, 0.42, 0.72, 0.12, 0.1, coatMat, bellyMat),
+    addJointedLeg(g, 0.24, 0.72, 0.42, 0.72, 0.12, 0.1, coatMat, bellyMat),
+    addJointedLeg(g, -0.24, 0.72, -0.52, 0.72, 0.12, 0.1, coatMat, bellyMat),
+    addJointedLeg(g, 0.24, 0.72, -0.52, 0.72, 0.12, 0.1, coatMat, bellyMat)
+  ];
+
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.85, -0.72);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.85, 7), coatMat);
+  tail.rotation.x = -0.8;
+  tail.position.set(0, -0.18, -0.34);
+  tailPivot.add(tail);
+
+  g.add(torso, chest, headPivot, tailPivot);
+  return { root: g, legs, headPivot, wings: [], tail: tailPivot };
+}
+
 function buildCrocMesh() {
   const g = new THREE.Group();
-  const scaleMat = new THREE.MeshLambertMaterial({ color: 0x3f632e, flatShading: true });
-  const bellyMat = new THREE.MeshLambertMaterial({ color: 0x8fa362, flatShading: true });
-  const ridgeMat = new THREE.MeshLambertMaterial({ color: 0x28421c, flatShading: true });
-  const toothMat = new THREE.MeshLambertMaterial({ color: 0xf7f5eb, flatShading: true });
-  const eyeMat = new THREE.MeshLambertMaterial({ color: 0xf0d22b, flatShading: true });
+  const scaleMat = new THREE.MeshStandardMaterial({ map: getTexture('crocScales'), roughness: 0.65 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0x8ea362, roughness: 0.75 });
+  const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x253b18, roughness: 0.75 });
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf7f5eb, roughness: 0.35 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xf0d22b, roughness: 0.25 });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.38, 1.75), scaleMat);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 1.35, 8, 12), scaleMat);
+  body.rotation.x = Math.PI / 2;
+  body.scale.set(1.15, 1, 0.62);
   body.position.set(0, 0.28, 0);
   body.castShadow = true;
 
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 1.65), bellyMat);
+  const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 1.25, 6, 10), bellyMat);
+  belly.rotation.x = Math.PI / 2;
+  belly.scale.set(1.05, 1, 0.4);
   belly.position.set(0, 0.14, 0);
 
-  // Dorsal scutes
-  for (let i = 0; i < 6; i++) {
-    const scute = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.15, 4), ridgeMat);
-    scute.position.set(0, 0.52, 0.65 - i * 0.27);
-    g.add(scute);
+  // Twin armored dorsal scale rows
+  for (let i = 0; i < 7; i++) {
+    [-0.12, 0.12].forEach((rx) => {
+      const scute = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.13, 5), ridgeMat);
+      scute.position.set(rx, 0.48, 0.65 - i * 0.24);
+      g.add(scute);
+    });
   }
 
-  // Head & toothed snout
+  // Sculpted Skull + Tapered Toothed Jaws
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.28, 0.88);
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, 0.5), scaleMat);
-  skull.position.set(0, 0.04, 0.22);
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.78), scaleMat);
-  snout.position.set(0, -0.01, 0.76);
-  snout.castShadow = true;
-  for (let i = 0; i < 4; i++) {
+  headPivot.position.set(0, 0.28, 0.9);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), scaleMat);
+  skull.scale.set(1.05, 0.6, 1.15);
+  skull.position.set(0, 0.04, 0.2);
+  const upperJaw = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.19, 0.85, 8), scaleMat);
+  upperJaw.rotation.x = Math.PI / 2;
+  upperJaw.scale.set(1.15, 1, 0.45);
+  upperJaw.position.set(0, 0.02, 0.78);
+  upperJaw.castShadow = true;
+  const lowerJaw = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.17, 0.82, 8), bellyMat);
+  lowerJaw.rotation.x = Math.PI / 2;
+  lowerJaw.scale.set(1.1, 1, 0.35);
+  lowerJaw.position.set(0, -0.07, 0.76);
+
+  for (let i = 0; i < 5; i++) {
     [-1, 1].forEach((s) => {
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.075, 4), toothMat);
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.06, 5), toothMat);
       tooth.rotation.x = Math.PI;
-      tooth.position.set(s * 0.14, -0.1, 0.48 + i * 0.17);
+      tooth.position.set(s * (0.14 - i * 0.015), -0.04, 0.45 + i * 0.14);
       headPivot.add(tooth);
     });
   }
   [-1, 1].forEach((s) => {
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), eyeMat);
-    eye.position.set(s * 0.19, 0.2, 0.34);
-    headPivot.add(eye);
+    const ridge = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), scaleMat);
+    ridge.position.set(s * 0.16, 0.15, 0.28);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), eyeMat);
+    eye.position.set(s * 0.17, 0.16, 0.3);
+    headPivot.add(ridge, eye);
   });
+  headPivot.add(skull, upperJaw, lowerJaw);
 
-  // Segmented Tail
+  // Tapered Segmented Tail
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0.25, -0.88);
-  const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.95), scaleMat);
+  tailPivot.position.set(0, 0.24, -0.88);
+  const tail1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.9, 8), scaleMat);
+  tail1.rotation.x = Math.PI / 2;
+  tail1.scale.set(1, 1, 0.65);
   tail1.position.set(0, 0, -0.45);
-  const tail2 = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.0, 4), ridgeMat);
+  const tail2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 1.1, 8), ridgeMat);
   tail2.rotation.x = -Math.PI / 2;
-  tail2.position.set(0, -0.02, -1.25);
+  tail2.position.set(0, -0.02, -1.35);
   tailPivot.add(tail1, tail2);
 
-  // Splayed legs
+  // Splayed Muscular Limbs
   const legs = [];
   [
-    [-0.45, 0.2, 0.56],
-    [0.45, 0.2, 0.56],
-    [-0.45, 0.2, -0.56],
-    [0.45, 0.2, -0.56]
+    [-0.4, 0.22, 0.56],
+    [0.4, 0.22, 0.56],
+    [-0.4, 0.22, -0.54],
+    [0.4, 0.22, -0.54]
   ].forEach(([lx, ly, lz]) => {
     const lp = new THREE.Group();
     lp.position.set(lx, ly, lz);
-    const limb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.22), scaleMat);
-    limb.position.set(Math.sign(lx) * 0.12, -0.08, 0);
+    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.22, 5, 7), scaleMat);
+    limb.rotation.z = Math.sign(lx) * 0.9;
+    limb.position.set(Math.sign(lx) * 0.14, -0.06, 0);
     lp.add(limb);
     g.add(lp);
     legs.push(lp);
@@ -193,74 +534,115 @@ function buildCrocMesh() {
 
 function buildBirdMesh(isGoose) {
   const g = new THREE.Group();
-  const s = isGoose ? 1.45 : 1.0;
+  const s = isGoose ? 1.48 : 1.0;
 
-  const bodyCol = isGoose ? 0x7d654d : 0x6c543e;
-  const wingCol = isGoose ? 0x5c4734 : 0x4f3e2e;
-  const headCol = isGoose ? 0x202020 : 0x17683a;
-  const billCol = isGoose ? 0x222222 : 0xeda922;
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: getTexture(isGoose ? 'gooseFeathers' : 'duckFeathers'),
+    roughness: 0.78
+  });
+  const wingMat = new THREE.MeshStandardMaterial({
+    color: isGoose ? 0x524030 : 0x47382b,
+    roughness: 0.8
+  });
+  const headMat = new THREE.MeshStandardMaterial({
+    color: isGoose ? 0x1b1b1d : 0x15683b,
+    roughness: 0.55
+  });
+  const billMat = new THREE.MeshStandardMaterial({
+    color: isGoose ? 0x1e1e1e : 0xf0aa24,
+    roughness: 0.45
+  });
 
-  const bodyMat = new THREE.MeshLambertMaterial({ color: bodyCol, flatShading: true });
-  const wingMat = new THREE.MeshLambertMaterial({ color: wingCol, flatShading: true });
-  const headMat = new THREE.MeshLambertMaterial({ color: headCol, flatShading: true });
-  const billMat = new THREE.MeshLambertMaterial({ color: billCol, flatShading: true });
-
-  const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24 * s, 0), bodyMat);
-  body.scale.set(0.82, 0.72, 1.45);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 12, 10), bodyMat);
+  body.scale.set(0.84, 0.72, 1.52);
   body.castShadow = true;
 
+  const tailFeather = new THREE.Mesh(new THREE.ConeGeometry(0.11 * s, 0.28 * s, 7), wingMat);
+  tailFeather.rotation.x = -Math.PI / 2 - 0.15;
+  tailFeather.position.set(0, 0.04 * s, -0.36 * s);
+
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055 * s, 0.08 * s, (isGoose ? 0.42 : 0.2) * s, 5),
+    new THREE.CylinderGeometry(0.052 * s, 0.08 * s, (isGoose ? 0.44 : 0.21) * s, 8),
     headMat
   );
   neck.position.set(0, (isGoose ? 0.22 : 0.15) * s, 0.28 * s);
   neck.rotation.x = 0.55;
 
-  const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 * s, 0), headMat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.105 * s, 10, 8), headMat);
+  head.scale.set(0.95, 0.95, 1.15);
   head.position.set(0, (isGoose ? 0.39 : 0.24) * s, 0.41 * s);
 
   if (isGoose) {
     const cheek = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18 * s, 0.07 * s, 0.09 * s),
-      new THREE.MeshLambertMaterial({ color: 0xf4f4ef, flatShading: true })
+      new THREE.SphereGeometry(0.095 * s, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.8 })
     );
-    cheek.position.set(0, 0.36 * s, 0.39 * s);
+    cheek.scale.set(1.12, 0.65, 0.72);
+    cheek.position.set(0, 0.35 * s, 0.39 * s);
     g.add(cheek);
   } else {
     const ring = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.072 * s, 0.072 * s, 0.03 * s, 6),
-      new THREE.MeshLambertMaterial({ color: 0xf4f4ef, flatShading: true })
+      new THREE.TorusGeometry(0.068 * s, 0.015 * s, 6, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.8 })
     );
+    ring.rotation.x = Math.PI / 2 + 0.4;
     ring.position.set(0, 0.14 * s, 0.27 * s);
-    ring.rotation.x = 0.55;
     g.add(ring);
   }
 
-  const bill = new THREE.Mesh(new THREE.ConeGeometry(0.048 * s, 0.15 * s, 4), billMat);
+  const bill = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * s, 0.048 * s, 0.15 * s, 8), billMat);
   bill.rotation.x = Math.PI / 2;
+  bill.scale.set(1.1, 1, 0.52);
   bill.position.set(0, (isGoose ? 0.37 : 0.22) * s, 0.54 * s);
 
-  // Flapping Wings
+  // Two-Segment Feathered Wings
   const wings = [];
   [-1, 1].forEach((side) => {
     const wp = new THREE.Group();
     wp.position.set(side * 0.14 * s, 0.08 * s, 0.04 * s);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.56 * s, 0.045 * s, 0.28 * s), wingMat);
-    wing.position.set(side * 0.27 * s, 0, -0.02 * s);
-    wing.castShadow = true;
-    wp.add(wing);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.36 * s, 0.035 * s, 0.25 * s), bodyMat);
+    inner.position.set(side * 0.18 * s, 0, -0.02 * s);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13 * s, 0.34 * s, 6), wingMat);
+    tip.rotation.z = -side * Math.PI / 2;
+    tip.scale.set(0.25, 1, 0.85);
+    tip.position.set(side * 0.48 * s, 0, -0.05 * s);
+    wp.add(inner, tip);
     g.add(wp);
     wings.push(wp);
   });
 
-  g.add(body, neck, head, bill);
+  g.add(body, tailFeather, neck, head, bill);
   return { root: g, legs: [], headPivot: head, wings, tail: null };
 }
 
-export function createAnimalManager(scene) {
+const MAP_SPAWNS = {
+  valley: [
+    ['bison', 8],
+    ['croc', 7],
+    ['duck', 10],
+    ['goose', 8],
+    ['moose', 5],
+    ['bear', 4]
+  ],
+  safari: [
+    ['wildebeest', 10],
+    ['buffalo', 7],
+    ['lion', 5],
+    ['tiger', 5],
+    ['croc', 5]
+  ],
+  canada: [
+    ['moose', 8],
+    ['bear', 6],
+    ['bison', 8],
+    ['goose', 12],
+    ['duck', 6]
+  ]
+};
+
+export function createAnimalManager(worldRoot, mapId = 'valley') {
   const animals = [];
-  const tracks = []; // Visible footprints/blood-free glowing trail dots for wounded animals
-  const beacons = []; // Subtle golden beacon on downed animals so kids find them easily
+  const tracks = [];
 
   const thermalMat = new THREE.MeshBasicMaterial({ color: 0xff6a00 });
   let thermalActive = false;
@@ -281,14 +663,17 @@ export function createAnimalManager(scene) {
     const info = SPECIES_INFO[species];
     let built;
     if (species === 'bison') built = buildBisonMesh();
+    else if (species === 'moose') built = buildMooseMesh();
+    else if (species === 'bear') built = buildBearMesh();
+    else if (species === 'wildebeest') built = buildWildebeestMesh();
+    else if (species === 'buffalo') built = buildBuffaloMesh();
+    else if (species === 'lion') built = buildBigCatMesh(false);
+    else if (species === 'tiger') built = buildBigCatMesh(true);
     else if (species === 'croc') built = buildCrocMesh();
     else built = buildBirdMesh(species === 'goose');
 
-    // Store original materials for Thermal swap
     built.root.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.userData.origMat = obj.material;
-      }
+      if (obj.isMesh) obj.userData.origMat = obj.material;
     });
 
     const a = {
@@ -299,7 +684,7 @@ export function createAnimalManager(scene) {
       parts: built,
       hp: info.hp,
       maxHp: info.hp,
-      state: 'idle', // idle | walk | alert | flee | falling | downed | retrieved
+      state: 'idle',
       isFlying: false,
       home: new THREE.Vector3(),
       target: new THREE.Vector3(),
@@ -323,47 +708,80 @@ export function createAnimalManager(scene) {
     };
 
     placeAnimalHome(a, idx);
-    scene.add(a.mesh);
+    worldRoot.add(a.mesh);
     animals.push(a);
     return a;
   }
 
   function placeAnimalHome(a, idx = 0) {
-    if (a.species === 'bison') {
-      // Spread bison herds across the Plains (-160..-40, z: -45..100)
-      const clusterCenters = [
+    const sp = a.species;
+    if (sp === 'bison' || sp === 'wildebeest' || sp === 'buffalo') {
+      const clusters = [
         [-95, 10],
         [-125, -20],
         [-75, 58]
       ];
-      const c = clusterCenters[idx % clusterCenters.length];
-      const rx = c[0] + (Math.random() - 0.5) * 34;
-      const rz = c[1] + (Math.random() - 0.5) * 34;
-      a.home.set(rx, getTerrainHeight(rx, rz), rz);
+      const c = clusters[idx % clusters.length];
+      const rx = c[0] + (Math.random() - 0.5) * 38;
+      const rz = c[1] + (Math.random() - 0.5) * 38;
+      a.home.set(rx, Math.max(0.4, getTerrainHeight(rx, rz)), rz);
       a.mesh.position.copy(a.home);
       a.target.copy(a.home);
       a.isFlying = false;
       a.state = 'idle';
-    } else if (a.species === 'croc') {
-      // Place crocs in Swamp channels & banks near Swamp Stand (115..165, z: 5..95)
+    } else if (sp === 'moose') {
+      // Moose graze near Bog/Swamp edges and Northern Meadows
       const spots = [
-        [124, 30],
-        [136, 42],
-        [122, 56],
-        [146, 24],
-        [140, 74],
-        [152, 52]
+        [118, -10],
+        [94, 48],
+        [-62, -72],
+        [-115, 65],
+        [128, 72]
       ];
-      const sp = spots[idx % spots.length];
-      const rx = sp[0] + (Math.random() - 0.5) * 10;
-      const rz = sp[1] + (Math.random() - 0.5) * 10;
-      const gy = Math.max(WATER_Y - 0.12, getTerrainHeight(rx, rz));
+      const c = spots[idx % spots.length];
+      const rx = c[0] + (Math.random() - 0.5) * 26;
+      const rz = c[1] + (Math.random() - 0.5) * 26;
+      a.home.set(rx, Math.max(0.2, getTerrainHeight(rx, rz)), rz);
+      a.mesh.position.copy(a.home);
+      a.target.copy(a.home);
+      a.isFlying = false;
+      a.state = 'idle';
+    } else if (sp === 'bear' || sp === 'lion' || sp === 'tiger') {
+      const spots = [
+        [-112, -62],
+        [-58, -56],
+        [-135, 32],
+        [54, -48],
+        [-66, 78]
+      ];
+      const c = spots[idx % spots.length];
+      const rx = c[0] + (Math.random() - 0.5) * 32;
+      const rz = c[1] + (Math.random() - 0.5) * 32;
+      a.home.set(rx, Math.max(0.4, getTerrainHeight(rx, rz)), rz);
+      a.mesh.position.copy(a.home);
+      a.target.copy(a.home);
+      a.isFlying = false;
+      a.state = 'idle';
+    } else if (sp === 'croc') {
+      const spots = [
+        [128, 30],
+        [136, 44],
+        [126, 62],
+        [148, 28],
+        [142, 74],
+        [152, 52],
+        [132, 82]
+      ];
+      const spPos = spots[idx % spots.length];
+      const rx = spPos[0] + (Math.random() - 0.5) * 10;
+      const rz = spPos[1] + (Math.random() - 0.5) * 10;
+      const gy = Math.max(WATER_Y - 0.1, getTerrainHeight(rx, rz));
       a.home.set(rx, gy, rz);
       a.mesh.position.copy(a.home);
       a.target.copy(a.home);
       a.isFlying = false;
       a.state = 'idle';
-    } else if (a.species === 'duck') {
+    } else if (sp === 'duck') {
       const flying = idx % 2 === 1;
       a.isFlying = flying;
       if (flying) {
@@ -384,8 +802,7 @@ export function createAnimalManager(scene) {
         a.target.copy(a.home);
         a.state = 'idle';
       }
-    } else if (a.species === 'goose') {
-      // Geese mostly soar in sweeping loops across the Lake Duck Blind sky
+    } else if (sp === 'goose') {
       a.isFlying = true;
       a.flightOrbitCenter.set(LANDMARKS.duckBlind.x + 4, 0, LANDMARKS.duckBlind.z + 38);
       a.flightRadius = 24 + (idx % 4) * 7;
@@ -397,6 +814,7 @@ export function createAnimalManager(scene) {
       a.mesh.position.copy(a.home);
       a.state = 'fly';
     }
+
     a.hp = a.maxHp;
     a.harvested = false;
     a.claimedByDog = false;
@@ -405,10 +823,10 @@ export function createAnimalManager(scene) {
     a.mesh.visible = true;
   }
 
-  for (let i = 0; i < 10; i++) spawnAnimal('bison', i);
-  for (let i = 0; i < 6; i++) spawnAnimal('croc', i);
-  for (let i = 0; i < 10; i++) spawnAnimal('duck', i);
-  for (let i = 0; i < 8; i++) spawnAnimal('goose', i);
+  const spawnPlan = MAP_SPAWNS[mapId] || MAP_SPAWNS.valley;
+  for (const [species, count] of spawnPlan) {
+    for (let i = 0; i < count; i++) spawnAnimal(species, i);
+  }
 
   function setThermalHighlight(enabled) {
     if (thermalActive === enabled) return;
@@ -427,14 +845,13 @@ export function createAnimalManager(scene) {
     if (a.beacon) return;
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.25, 3.2, 6), beaconMat);
     cone.position.set(a.mesh.position.x, a.mesh.position.y + 1.6, a.mesh.position.z);
-    scene.add(cone);
+    worldRoot.add(cone);
     a.beacon = cone;
-    beacons.push(cone);
   }
 
   function removeBeacon(a) {
     if (a.beacon) {
-      scene.remove(a.beacon);
+      worldRoot.remove(a.beacon);
       a.beacon = null;
     }
   }
@@ -442,7 +859,7 @@ export function createAnimalManager(scene) {
   function dropTrack(pos) {
     const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 6), trackMat);
     dot.position.set(pos.x, getTerrainHeight(pos.x, pos.z) + 0.05, pos.z);
-    scene.add(dot);
+    worldRoot.add(dot);
     tracks.push({ mesh: dot, life: 22 });
   }
 
@@ -453,7 +870,6 @@ export function createAnimalManager(scene) {
       const d = a.mesh.position.distanceTo(origin);
       if (d < effRadius) {
         if (a.species === 'duck' && !a.isFlying) {
-          // Swimming duck flushes into the air!
           a.isFlying = true;
           a.state = 'fly';
           a.flightHeight = 10 + Math.random() * 8;
@@ -478,17 +894,15 @@ export function createAnimalManager(scene) {
     for (const a of animals) {
       if (a.state === 'downed' || a.state === 'falling' || !a.mesh.visible) continue;
       const d = a.mesh.position.distanceTo(playerPos);
-      if (d > 105) continue;
+      if (d > 110) continue;
       if (weaponKey === 'shotgun' && (a.species === 'duck' || a.species === 'goose')) {
-        // Bring flying birds' orbit center closer to player
         a.flightOrbitCenter.lerp(new THREE.Vector3(playerPos.x, 0, playerPos.z + 22), 0.5);
         a.flightRadius = Math.max(16, Math.min(28, a.flightRadius * 0.85));
         lured++;
-      } else if (weaponKey === 'rifle' && (a.species === 'bison' || a.species === 'croc')) {
+      } else if (weaponKey === 'rifle' && a.species !== 'duck' && a.species !== 'goose') {
         if (a.state === 'idle' || a.state === 'walk') {
           a.state = 'alert';
           a.stateTimer = 3.5;
-          // Turn curiosity toward player!
           const toP = playerPos.clone().sub(a.mesh.position);
           a.yaw = Math.atan2(toP.x, toP.z);
           lured++;
@@ -496,6 +910,23 @@ export function createAnimalManager(scene) {
       }
     }
     return lured;
+  }
+
+  function markDowned(a) {
+    a.state = 'downed';
+    a.isFlying = false;
+    const gy = getTerrainHeight(a.mesh.position.x, a.mesh.position.z);
+    if (a.species === 'duck' || a.species === 'goose') {
+      a.mesh.position.y = Math.max(WATER_Y + 0.06, gy + 0.08);
+      a.mesh.rotation.z = Math.PI * 0.45;
+    } else if (a.species === 'croc') {
+      a.mesh.position.y = Math.max(WATER_Y - 0.04, gy);
+      a.mesh.rotation.z = Math.PI * 0.46;
+    } else {
+      a.mesh.position.y = Math.max(WATER_Y - 0.05, gy);
+      a.mesh.rotation.z = Math.PI * 0.46;
+    }
+    addBeacon(a);
   }
 
   function applyDamage(a, dmg, vital, distanceM) {
@@ -515,7 +946,6 @@ export function createAnimalManager(scene) {
       }
       return true;
     } else {
-      // Wounded & fleeing
       if (a.species === 'duck' && !a.isFlying) {
         a.isFlying = true;
         a.state = 'fly';
@@ -527,20 +957,6 @@ export function createAnimalManager(scene) {
     }
   }
 
-  function markDowned(a) {
-    a.state = 'downed';
-    a.isFlying = false;
-    const gy = getTerrainHeight(a.mesh.position.x, a.mesh.position.z);
-    if (a.species === 'duck' || a.species === 'goose') {
-      a.mesh.position.y = Math.max(WATER_Y + 0.06, gy + 0.08);
-      a.mesh.rotation.z = Math.PI * 0.45;
-    } else {
-      a.mesh.position.y = Math.max(WATER_Y - 0.1, gy);
-      a.mesh.rotation.z = Math.PI * 0.46;
-    }
-    addBeacon(a);
-  }
-
   function harvestAnimal(a) {
     a.harvested = true;
     a.state = 'retrieved';
@@ -549,7 +965,6 @@ export function createAnimalManager(scene) {
     a.respawnTimer = 26 + Math.random() * 14;
   }
 
-  // Exact ray-sphere test for crisp rifle/shotgun/binoculars targeting
   function raycastAnimals(origin, dir, maxDist = 260) {
     let best = null;
     let bestDist = maxDist;
@@ -558,8 +973,6 @@ export function createAnimalManager(scene) {
     for (const a of animals) {
       if (!a.mesh.visible || a.state === 'downed' || a.state === 'falling' || a.state === 'retrieved') continue;
       const info = SPECIES_INFO[a.species];
-
-      // Transform local offsets by animal yaw
       const bodyCenter = info.bodyLocalOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a.yaw).add(a.mesh.position);
       const toBody = tmpV.copy(bodyCenter).sub(origin);
       const tProj = toBody.dot(dir);
@@ -578,11 +991,10 @@ export function createAnimalManager(scene) {
   }
 
   function updateAnimals(dt, time, playerPos, playerStealthFactor = 1.0) {
-    // Update fading tracks
     for (let i = tracks.length - 1; i >= 0; i--) {
       tracks[i].life -= dt;
       if (tracks[i].life <= 0) {
-        scene.remove(tracks[i].mesh);
+        worldRoot.remove(tracks[i].mesh);
         tracks.splice(i, 1);
       }
     }
@@ -590,9 +1002,7 @@ export function createAnimalManager(scene) {
     for (const a of animals) {
       if (a.state === 'retrieved') {
         a.respawnTimer -= dt;
-        if (a.respawnTimer <= 0) {
-          placeAnimalHome(a, Math.floor(Math.random() * 10));
-        }
+        if (a.respawnTimer <= 0) placeAnimalHome(a, Math.floor(Math.random() * 10));
         continue;
       }
 
@@ -621,7 +1031,6 @@ export function createAnimalManager(scene) {
       a.animPhase += dt * (a.state === 'flee' ? 12 : a.isFlying ? 11 : 4.5);
 
       if (a.isFlying) {
-        // Graceful aerial loop around the Lake & Duck Blind!
         const angSpeed = a.flightSpeed / Math.max(12, a.flightRadius);
         a.flightAngle += angSpeed * dt;
         const nx = a.flightOrbitCenter.x + Math.cos(a.flightAngle) * a.flightRadius;
@@ -639,9 +1048,8 @@ export function createAnimalManager(scene) {
         continue;
       }
 
-      // Ground / Swamp / Swimming animals
       const distPlayer = a.mesh.position.distanceTo(playerPos);
-      const spookDist = (a.species === 'croc' ? 19 : 25) * playerStealthFactor;
+      const spookDist = (a.species === 'croc' ? 18 : 25) * playerStealthFactor;
 
       if (distPlayer < spookDist && a.state !== 'flee') {
         if (a.species === 'duck') {
@@ -664,9 +1072,8 @@ export function createAnimalManager(scene) {
 
       a.stateTimer -= dt;
       if (a.state === 'idle') {
-        // Grazing head bob or gentle croc tail swish
-        if (a.species === 'bison' && a.parts.headPivot) {
-          a.parts.headPivot.rotation.x = 0.28 + Math.sin(time * 1.5 + a.animPhase * 0.1) * 0.15;
+        if ((a.species === 'bison' || a.species === 'moose' || a.species === 'wildebeest' || a.species === 'buffalo') && a.parts.headPivot) {
+          a.parts.headPivot.rotation.x = 0.24 + Math.sin(time * 1.5 + a.animPhase * 0.1) * 0.12;
         }
         if (a.species === 'croc' && a.parts.tail) {
           a.parts.tail.rotation.y = Math.sin(time * 2.1 + a.animPhase * 0.1) * 0.16;
@@ -676,11 +1083,7 @@ export function createAnimalManager(scene) {
           a.stateTimer = 3.5 + Math.random() * 4;
           const rAngle = Math.random() * Math.PI * 2;
           const rDist = 6 + Math.random() * 14;
-          a.target.set(
-            a.home.x + Math.cos(rAngle) * rDist,
-            0,
-            a.home.z + Math.sin(rAngle) * rDist
-          );
+          a.target.set(a.home.x + Math.cos(rAngle) * rDist, 0, a.home.z + Math.sin(rAngle) * rDist);
         }
       } else if (a.state === 'alert') {
         if (a.parts.headPivot) a.parts.headPivot.rotation.x = -0.12;
@@ -701,8 +1104,15 @@ export function createAnimalManager(scene) {
           a.stateTimer = 2.5 + Math.random() * 4;
         } else {
           toT.normalize();
-          let speed = a.species === 'bison' ? 2.6 : a.species === 'croc' ? 1.8 : 1.4;
-          if (a.state === 'flee') speed *= 3.1;
+          let speed =
+            a.species === 'lion' || a.species === 'tiger'
+              ? 3.4
+              : a.species === 'croc'
+              ? 1.8
+              : a.species === 'duck'
+              ? 1.4
+              : 2.6;
+          if (a.state === 'flee') speed *= a.species === 'lion' || a.species === 'tiger' ? 3.3 : 3.0;
           a.mesh.position.x += toT.x * speed * dt;
           a.mesh.position.z += toT.z * speed * dt;
 
@@ -710,9 +1120,8 @@ export function createAnimalManager(scene) {
           if (a.species === 'duck') {
             a.mesh.position.y = WATER_Y + 0.04;
           } else if (a.species === 'croc') {
-            a.mesh.position.y = Math.max(WATER_Y - 0.14, gy);
+            a.mesh.position.y = Math.max(WATER_Y - 0.1, gy);
           } else {
-            // Keep bison out of deep lake water
             if (gy < 0.25) {
               a.mesh.position.x -= toT.x * speed * dt;
               a.mesh.position.z -= toT.z * speed * dt;
@@ -725,7 +1134,6 @@ export function createAnimalManager(scene) {
           a.yaw = Math.atan2(toT.x, toT.z);
           a.mesh.rotation.y = a.yaw;
 
-          // Animate legs
           const stride = Math.sin(a.animPhase) * (a.state === 'flee' ? 0.58 : 0.32);
           if (a.parts.legs.length >= 4) {
             a.parts.legs[0].rotation.x = stride;
@@ -737,7 +1145,6 @@ export function createAnimalManager(scene) {
             a.parts.tail.rotation.y = Math.sin(a.animPhase) * 0.28;
           }
 
-          // Drop visible tracks if wounded and fleeing
           if (a.hp < a.maxHp && a.state === 'flee') {
             a.trackCooldown -= dt;
             if (a.trackCooldown <= 0) {
@@ -750,13 +1157,16 @@ export function createAnimalManager(scene) {
     }
   }
 
-  function getNearestHarvestable(playerPos, maxDist = 4.2) {
+  function getNearestHarvestable(playerPos, maxDist = 4.6, waterOnly = false) {
     let best = null;
     let bestD = maxDist;
     for (const a of animals) {
       if (a.state !== 'downed' || a.harvested || !a.mesh.visible) continue;
-      // Ducks/geese that landed in deep water are fetched by dog, unless close to shore
-      const d = a.mesh.position.distanceTo(playerPos);
+      if (waterOnly) {
+        const gy = getTerrainHeight(a.mesh.position.x, a.mesh.position.z);
+        if (gy > 1.2 && a.species !== 'croc' && a.species !== 'duck' && a.species !== 'goose') continue;
+      }
+      const d = Math.hypot(a.mesh.position.x - playerPos.x, a.mesh.position.z - playerPos.z);
       if (d < bestD) {
         best = a;
         bestD = d;
@@ -766,13 +1176,15 @@ export function createAnimalManager(scene) {
   }
 
   function getNextBirdToFetch() {
-    return animals.find(
-      (a) =>
-        a.state === 'downed' &&
-        !a.harvested &&
-        !a.claimedByDog &&
-        (a.species === 'duck' || a.species === 'goose')
-    ) || null;
+    return (
+      animals.find(
+        (a) =>
+          a.state === 'downed' &&
+          !a.harvested &&
+          !a.claimedByDog &&
+          (a.species === 'duck' || a.species === 'goose')
+      ) || null
+    );
   }
 
   return {

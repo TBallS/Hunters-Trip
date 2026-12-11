@@ -7,7 +7,11 @@ echo          HUNTERS TRIP - HOME LAN SERVER
 echo ==================================================
 echo.
 
-cd /d "%~dp0dist"
+if exist "%~dp0dist\index.html" (
+    cd /d "%~dp0dist"
+) else (
+    cd /d "%~dp0docs"
+)
 
 for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /C:"IPv4 Address"') do (
     set "ip=%%a"
@@ -42,5 +46,5 @@ if %errorlevel%==0 (
 )
 
 echo Could not find Python or Node.js!
-echo Good news: you can still just double-click dist\index.html directly in Chrome or Edge!
+echo Good news: you can still just double-click docs\index.html directly in Chrome or Edge!
 pause

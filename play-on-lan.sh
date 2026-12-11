@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dist"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$ROOT_DIR/dist/index.html" ]; then
+  DIR="$ROOT_DIR/dist"
+else
+  DIR="$ROOT_DIR/docs"
+fi
 PORT="${1:-8080}"
 
 echo "=================================================="

@@ -1,37 +1,39 @@
 # Hunters Trip
 
-A stylized, fast low-poly 3D summer morning hunting simulator built with Three.js & Vite.
+A realistic low-poly 3D hunting simulator built with Three.js & Vite.
 
 ## Play Online (GitHub Pages)
-Once GitHub Pages is active on `main` → `/docs`, play right in Chrome or Edge at:
+Play directly in Chrome or Edge at:
 **https://tballs.github.io/Hunters-Trip/**
 
-*(Tip: In Chrome or Edge, open the menu `⋮` → **Cast, save, and share** → **Install page as app...** to create a fullscreen desktop shortcut on your PC!)*
+*(Tip: In Chrome or Edge, open the menu `⋮` → **Cast, save, and share** → **Install page as app...** to put a fullscreen desktop shortcut on your PC!)*
 
-## What's Inside
-- **Hunting Lodge & 12-Slot 3D Trophy Wall:** Walk inside the cozy lodge to view mounted Bison, Crocodile, Duck, and Goose trophies, check Challenges in the Journal, or use the Gunsmith Workbench.
-- **Drivable Red Trail ATV:** Parked right outside the Lodge (`E` to ride, `W/S` drive, `A/D` steer, `F` horn, `V` camera toggle).
-- **Three Hunting Areas:**
-  - **Bison Plains & Pine Forest:** Stalk herds, crouch (`C`) or lie prone (`Z` / `X`) for vital heart/chest shots.
-  - **Croc Swamp Stand:** Climb the ladder (`E`) into the elevated stand overlooking swamp crocodiles.
-  - **Lake Duck Blind & Buster the Dog:** Step into the blind with your Shotgun, press `Q` to call Ducks and Geese closer, and watch Buster swim/run out to fetch every bird you drop.
-- **51 Gun Mods (Realistic + Silly):** Customize both your **Trailblazer Bolt Rifle** and **Marshland Pump Shotgun** across 8 slots (`G` for Gunsmith)—from 4x/8x/Thermal scopes, suppressors, chokes, and green lasers to Googly-Eyes Sight, Pirate Spyglass, Rubber Duck Suppressor, Blunderbuss Trumpet Horn, Literal Banana Mag, Rainbow Laser Bolts, Confetti Shells, Plunger Rounds, Boing Spring Stock, and Mini Disco Ball!
+## What's New in v2.0
+- **3 Switchable Maps:**
+  - **Summer Valley:** Pine forests, Bison, Moose, Black Bears, Crystal Lake Ducks & Geese, and Swamp Crocodiles.
+  - **African Safari:** Golden savannas, flat-top Acacia trees, Wildebeest, Cape Buffalo, Lions, Bengal Tigers, and River Crocodiles.
+  - **Canadian Wilderness:** Snow-capped granite peaks, spruce timberlands, Bull Moose, Black Bears, Bison, and Canada Geese.
+- **10 Realistic Sculpted Animals + Golden Retriever Buster:** Smooth anatomical 3D models with procedural fur, scale, feather, and tiger-stripe coats.
+- **Camo Hunting Boats:** Board at the Lake or Swamp Boat Docks (`E`), drive onto the water, shoot from the boat, and press `E` near downed Crocodiles or birds in the water to retrieve & harvest them!
+- **Flyable Hunting Helicopter:** Parked on the Helipad beside the Lodge (`E` to board, `Space` to climb, `Shift` to descend, `W/A/S/D` to fly, `E` to land when low over dry ground).
+- **Upgraded Realistic Rifle & Shotgun + 51 Mods:** Walnut woodgrain & brushed gunmetal stocks/barrels plus all 51 realistic & silly mods (`G` for Gunsmith Workbench).
 
 ## Quick Controls
-- **Move:** `W A S D` &nbsp;|&nbsp; **Sprint:** `Shift` &nbsp;|&nbsp; **Crouch:** `C` &nbsp;|&nbsp; **Prone:** `Z` or `X`
-- **Aim / Scope:** `Right Click` (Hold `Shift` while aiming to steady breath)
-- **Shoot:** `Left Click` or `Space` &nbsp;|&nbsp; **Reload:** `R`
-- **Weapons:** `1` Rifle, `2` Shotgun, `3` or `B` Binoculars
-- **Interact (Lodge / Harvest / ATV / Ladder / Blind):** `E`
-- **Animal Call:** `Q` &nbsp;|&nbsp; **Dog Whistle (Follow / Stay / Fetch):** `T`
-- **Gunsmith Workbench:** `G` &nbsp;|&nbsp; **Field Map & Fast Travel:** `M` &nbsp;|&nbsp; **Controls:** `H`
+- **Move / Drive / Steer / Fly:** `W A S D`
+- **Aim & Look:** Mouse (click canvas) or Arrow Keys
+- **Shoot:** `Left Click` or `Space` (on foot or in Camo Boat) &nbsp;|&nbsp; **Aim / Scope:** `Right Click` &nbsp;|&nbsp; **Reload:** `R`
+- **Crouch:** `C` &nbsp;|&nbsp; **Prone:** `Z` / `X` &nbsp;|&nbsp; **Sprint / Breath:** `Shift`
+- **Weapons:** `1` Rifle, `2` Shotgun, `3` / `B` Binoculars
+- **Interact / Harvest / Board Vehicles / Ladder:** `E`
+- **Camo Boat Ashore:** `E` or `F` &nbsp;|&nbsp; **ATV Horn:** `F` &nbsp;|&nbsp; **Vehicle View Toggle:** `V`
+- **Helicopter Ascend / Descend:** `Space` / `Shift`
+- **Animal Call:** `Q` &nbsp;|&nbsp; **Whistle Buster:** `T` &nbsp;|&nbsp; **Gunsmith:** `G` &nbsp;|&nbsp; **Maps & Fast Travel:** `M`
 
-## Run Locally or Host on Home Wi-Fi
-- **Single-File Offline Play:** Double-click `docs/index.html` directly in Chrome or Edge.
-- **Home Wi-Fi Server:** Double-click `play-on-lan.bat` (Windows) or run `./play-on-lan.sh` (Mac/Linux).
-- **Rebuild from Source:**
+## Rebuild or Host Locally
+- **Offline Play:** Open `docs/index.html` directly in Chrome or Edge.
+- **Home Wi-Fi Server:** Run `play-on-lan.bat` (Windows) or `./play-on-lan.sh` (Mac/Linux).
+- **Build:**
   ```bash
   npm install
-  npm run dev     # Live dev server
-  npm run build   # Builds dist/index.html (copy to docs/index.html for Pages)
+  npm run build && cp dist/index.html docs/index.html
   ```

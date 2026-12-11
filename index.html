@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hunters Trip — 3D Summer Morning Hunting Simulator</title>
+  <title>Hunters Trip — 3D Realistic Hunting Simulator</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232e4a2b' stroke='%23e6a938' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23fff4d2' stroke-width='3'/%3E%3Cpath d='M32 8v12M32 44v12M8 32h12M44 32h12' stroke='%23ffd166' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <meta name="description" content="Hunters Trip: Explore a sunlit summer valley, hunt bison, swamp crocodiles, ducks and geese with your hunting dog, drive an ATV, customize your rifle & shotgun with realistic and silly mods, and mount trophies in your lodge." />
+  <meta name="description" content="Hunters Trip: Explore Summer Valley, African Safari, and Canadian Wilderness. Hunt realistic bison, moose, black bears, crocodiles, ducks, geese, wildebeest, cape buffalo, lions, and tigers. Drive an ATV, Camo Hunting Boat, and fly a Helicopter." />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -13,18 +13,25 @@
   <!-- TITLE SCREEN -->
   <div id="title-screen" class="overlay-screen">
     <div class="title-card">
-      <div class="title-badge">SUMMER MORNING EXPEDITION</div>
+      <div class="title-badge">3D HUNTING EXPEDITION</div>
       <h1 class="game-title">HUNTERS TRIP</h1>
       <p class="title-sub">
-        Stalk plains bison, climb the swamp stand for crocodiles, hunt ducks &amp; geese with Buster your dog, cruise on your ATV, and trick out your rifle &amp; shotgun at the Lodge.
+        Explore 3 vast wilderness regions with realistic wildlife, rifles &amp; shotguns, your retriever Buster, a Trail ATV, a Camo Hunting Boat, and a flyable Helicopter!
       </p>
+
+      <div class="map-picker-label">Choose Expedition Map</div>
+      <div id="title-map-picker" class="map-picker">
+        <button data-map="valley" class="map-choice-btn active">🌲 Summer Valley</button>
+        <button data-map="safari" class="map-choice-btn">🦁 African Safari</button>
+        <button data-map="canada" class="map-choice-btn">🏔️ Canadian Wilderness</button>
+      </div>
 
       <div class="feature-pills">
         <span>🏠 Trophy Lodge</span>
-        <span>🦬 Bison Plains</span>
-        <span>🐊 Croc Swamp Stand</span>
-        <span>🦆 Duck Blind &amp; Dog</span>
-        <span>🏍️ Drivable ATV</span>
+        <span>🦌 10 Animal Species</span>
+        <span>🚤 Camo Hunting Boat</span>
+        <span>🚁 Flyable Helicopter</span>
+        <span>🏍️ Trail ATV</span>
         <span>🔧 51 Gun Mods</span>
       </div>
 
@@ -45,14 +52,12 @@
 
   <!-- GAMEPLAY HUD -->
   <div id="hud" class="hidden">
-    <!-- Scope & Binoculars Overlays -->
     <div id="scope-overlay" class="scope-overlay hidden">
       <div id="scope-tint" class="scope-tint"></div>
       <div id="scope-reticle" class="scope-reticle"></div>
       <div id="scope-readout" class="scope-readout hidden"></div>
     </div>
 
-    <!-- Center Crosshair & Hit Marker -->
     <div id="crosshair" class="crosshair">
       <span class="ch-line ch-top"></span>
       <span class="ch-line ch-bottom"></span>
@@ -62,7 +67,6 @@
     </div>
     <div id="hit-marker" class="hit-marker hidden"></div>
 
-    <!-- Top Compass Bar -->
     <div class="hud-top">
       <div class="compass-bar">
         <div id="compass-track" class="compass-track"></div>
@@ -71,7 +75,7 @@
 
       <div class="hud-top-right">
         <div id="hud-cash" class="cash-pill">$150</div>
-        <button id="btn-hud-map" class="hud-btn" title="Field Map (M)">🗺️ Map [M]</button>
+        <button id="btn-hud-map" class="hud-btn" title="Field Map &amp; Regions (M)">🗺️ Map [M]</button>
         <button id="btn-hud-gunsmith" class="hud-btn" title="Gunsmith Workbench (G)">🔧 Mods [G]</button>
         <button id="btn-hud-journal" class="hud-btn" title="Journal &amp; Challenges">🏆 Journal</button>
         <button id="btn-hud-help" class="hud-btn" title="Controls (H)">?</button>
@@ -79,18 +83,14 @@
       </div>
     </div>
 
-    <!-- Top-Center Toast Notifications -->
     <div id="toast-stack" class="toast-stack"></div>
 
-    <!-- Click to Lock Pointer Helper Banner -->
     <div id="lock-hint" class="lock-hint hidden">
       Click anywhere to aim with mouse • Or use Arrow Keys / Drag to look • [ESC] for cursor
     </div>
 
-    <!-- Bottom-Center Context Interact Prompt -->
     <div id="interact-prompt" class="interact-prompt hidden"></div>
 
-    <!-- Bottom-Left Player & Dog Status -->
     <div class="hud-bottom-left">
       <div class="status-panel">
         <div class="status-row">
@@ -106,7 +106,6 @@
       </div>
     </div>
 
-    <!-- Bottom-Right Weapon / ATV Panel -->
     <div class="hud-bottom-right">
       <div id="atv-panel" class="weapon-panel hidden">
         <div class="weapon-title">🏍️ Trail ATV</div>
@@ -118,6 +117,23 @@
           <span>[V] View</span>
           <span>[E] Dismount</span>
         </div>
+      </div>
+
+      <div id="heli-panel" class="weapon-panel hidden">
+        <div class="weapon-title">🚁 Hunting Helicopter</div>
+        <div id="heli-readout" class="ammo-readout">Alt 0m • 0 kt</div>
+        <div class="mod-chips">
+          <span>[Space] Up</span>
+          <span>[Shift] Down</span>
+          <span>[W/S] Fly</span>
+          <span>[A/D] Turn</span>
+          <span>[V] Cockpit</span>
+          <span>[E] Land</span>
+        </div>
+      </div>
+
+      <div id="boat-banner" class="boat-banner hidden">
+        🚤 Camo Boat • <span id="boat-speed">0 kt</span> • [W/S/A/D] Steer • [F] Step Ashore • [V] View
       </div>
 
       <div id="weapon-panel" class="weapon-panel">
@@ -133,7 +149,7 @@
     </div>
   </div>
 
-  <!-- GUNSMITH WORKBENCH OVERLAY (Left 58% shows live 3D rotating gun!) -->
+  <!-- GUNSMITH WORKBENCH OVERLAY -->
   <div id="gunsmith-modal" class="gunsmith-overlay hidden">
     <div id="gunsmith-orbit-zone" class="gunsmith-orbit-zone">
       <div class="orbit-hint">Drag to spin 360° • Test Fire to preview sights &amp; silly sounds!</div>
@@ -167,9 +183,7 @@
       </div>
 
       <div id="gs-slot-tabs" class="gs-slot-tabs"></div>
-
       <div id="gs-stats" class="gs-stats"></div>
-
       <div id="gs-mod-list" class="gs-mod-list"></div>
     </div>
   </div>
@@ -189,27 +203,37 @@
     </div>
   </div>
 
-  <!-- FIELD MAP MODAL -->
+  <!-- FIELD MAP & REGION SWITCHER MODAL -->
   <div id="map-modal" class="modal-backdrop hidden">
     <div class="modal-card map-card">
       <div class="panel-header">
-        <h2>Hunters Trip — Valley Field Map</h2>
+        <h2 id="map-modal-title">Summer Valley — Field Map</h2>
         <button id="btn-close-map" class="btn btn-secondary btn-sm">Close [M]</button>
       </div>
+
+      <div id="modal-map-switcher" class="map-picker map-picker-compact">
+        <button data-map="valley" class="map-choice-btn active">🌲 Summer Valley</button>
+        <button data-map="safari" class="map-choice-btn">🦁 African Safari</button>
+        <button data-map="canada" class="map-choice-btn">🏔️ Canadian Wilderness</button>
+      </div>
+
       <div class="map-body">
         <canvas id="field-map-canvas" width="440" height="440"></canvas>
         <div class="map-sidebar">
           <h3>Fast Travel</h3>
-          <p class="panel-sub">Jump directly to any hunting area (or ride your ATV along the trails!):</p>
-          <button data-travel="lodge" class="btn btn-secondary travel-btn">🏠 Hunting Lodge</button>
-          <button data-travel="plains" class="btn btn-secondary travel-btn">🦬 Bison Plains</button>
-          <button data-travel="duckBlind" class="btn btn-secondary travel-btn">🦆 Lake Duck Blind</button>
-          <button data-travel="swampStand" class="btn btn-secondary travel-btn">🐊 Croc Swamp Stand</button>
+          <p class="panel-sub">Jump to any camp, blind, dock, or helipad:</p>
+          <button data-travel="lodge" id="ft-lodge" class="btn btn-secondary travel-btn">🏠 Hunting Lodge</button>
+          <button data-travel="helipad" id="ft-helipad" class="btn btn-secondary travel-btn">🚁 Helipad (Helicopter)</button>
+          <button data-travel="plains" id="ft-plains" class="btn btn-secondary travel-btn">🦬 Bison Plains</button>
+          <button data-travel="duckBlind" id="ft-duckBlind" class="btn btn-secondary travel-btn">🦆 Lake Duck Blind</button>
+          <button data-travel="lakeDock" id="ft-lakeDock" class="btn btn-secondary travel-btn">🚤 Lake Boat Dock</button>
+          <button data-travel="swampStand" id="ft-swampStand" class="btn btn-secondary travel-btn">🐊 Croc Swamp Stand</button>
+          <button data-travel="swampDock" id="ft-swampDock" class="btn btn-secondary travel-btn">🚤 Swamp Boat Dock</button>
 
           <div class="map-legend">
             <div><span class="dot dot-player"></span> You &amp; View Cone</div>
-            <div><span class="dot dot-atv"></span> Red Trail ATV</div>
-            <div><span class="dot dot-dog"></span> Buster (Hunting Dog)</div>
+            <div><span class="dot dot-atv"></span> Trail ATV &nbsp;|&nbsp; <span class="dot dot-heli"></span> Helicopter</div>
+            <div><span class="dot dot-boat"></span> Camo Boats &nbsp;|&nbsp; <span class="dot dot-dog"></span> Buster</div>
             <div><span class="dot dot-downed"></span> Downed Animal</div>
           </div>
         </div>
@@ -240,25 +264,25 @@
         <button id="btn-close-help" class="btn btn-secondary btn-sm">Resume</button>
       </div>
       <div class="controls-grid">
-        <div><kbd>W A S D</kbd> Move / Drive ATV</div>
+        <div><kbd>W A S D</kbd> Walk / Drive ATV / Boat / Fly</div>
         <div><kbd>Mouse</kbd> Aim &amp; Look (or Arrow Keys)</div>
-        <div><kbd>Left Click</kbd> / <kbd>Space</kbd> Fire Gun</div>
+        <div><kbd>Left Click</kbd> / <kbd>Space</kbd> Fire Gun (Foot/Boat)</div>
         <div><kbd>Right Click</kbd> Aim Down Sights / Scope</div>
-        <div><kbd>Shift</kbd> Sprint (or Steady Breath in Scope)</div>
+        <div><kbd>Shift</kbd> Sprint / Steady Breath / Heli Down</div>
         <div><kbd>C</kbd> Crouch &nbsp;|&nbsp; <kbd>Z</kbd> / <kbd>X</kbd> Prone</div>
-        <div><kbd>1</kbd> Rifle &nbsp;|&nbsp; <kbd>2</kbd> Shotgun &nbsp;|&nbsp; <kbd>3</kbd> Binoculars</div>
+        <div><kbd>1</kbd> Rifle &nbsp;|&nbsp; <kbd>2</kbd> Shotgun &nbsp;|&nbsp; <kbd>3</kbd> Binocs</div>
         <div><kbd>R</kbd> Reload &nbsp;|&nbsp; <kbd>Q</kbd> Animal Call</div>
-        <div><kbd>E</kbd> Harvest / Lodge / Ladder / Blind / ATV</div>
-        <div><kbd>T</kbd> Whistle Buster (Follow / Stay / Fetch)</div>
-        <div><kbd>G</kbd> Gunsmith Mods &nbsp;|&nbsp; <kbd>M</kbd> Field Map</div>
-        <div><kbd>F</kbd> ATV Horn &nbsp;|&nbsp; <kbd>V</kbd> ATV Camera View</div>
+        <div><kbd>E</kbd> Harvest / Board Vehicle / Ladder / Lodge</div>
+        <div><kbd>F</kbd> Hop Ashore (Boat) / Horn (ATV)</div>
+        <div><kbd>Space</kbd> / <kbd>Shift</kbd> Helicopter Up / Down</div>
+        <div><kbd>G</kbd> Gunsmith &nbsp;|&nbsp; <kbd>M</kbd> Maps &nbsp;|&nbsp; <kbd>T</kbd> Buster</div>
       </div>
       <div class="tip-box">
         <strong>Pro Hunter Tips:</strong>
         <ul>
-          <li><strong>Bison (Plains):</strong> Go prone (<kbd>Z</kbd>) or use a Bipod &amp; 4x/8x Scope. Aim for the shoulder/chest for a Vital Shot!</li>
-          <li><strong>Crocodiles (Swamp):</strong> Climb the ladder (<kbd>E</kbd>) into the Swamp Hunting Stand for a clear elevated view.</li>
-          <li><strong>Ducks &amp; Geese (Lake):</strong> Step into the Duck Blind with your Shotgun, press <kbd>Q</kbd> to call birds closer, and Buster will fetch every bird you drop!</li>
+          <li><strong>Retrieving Crocodiles:</strong> Board a <strong>Camo Hunting Boat</strong> at the Lake or Swamp Dock (<kbd>E</kbd>), steer right up to downed crocs or birds in the water, and press <kbd>E</kbd> to Harvest directly from the boat!</li>
+          <li><strong>Flying the Helicopter:</strong> Walk to the <strong>Helipad</strong> left of the Lodge, press <kbd>E</kbd>, hold <kbd>Space</kbd> to climb, <kbd>W</kbd>/<kbd>A</kbd>/<kbd>S</kbd>/<kbd>D</kbd> to soar over the valley, and <kbd>E</kbd> when low over dry ground to land!</li>
+          <li><strong>Change Maps Anytime:</strong> Pick <strong>Summer Valley</strong>, <strong>African Safari</strong>, or <strong>Canadian Wilderness</strong> on the Title Screen or inside the Field Map (<kbd>M</kbd>).</li>
         </ul>
       </div>
       <div class="help-footer">

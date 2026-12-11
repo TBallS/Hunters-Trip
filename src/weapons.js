@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { computeWeaponStats } from './mods.js';
+import { getTexture } from './textures.js';
 import { sound } from './audio.js';
 
 const finishTexCache = {};
@@ -94,25 +95,25 @@ function getFinishTexture(style) {
 function getFinishMaterials(style) {
   if (style === 'gold') {
     return {
-      stockMat: new THREE.MeshPhongMaterial({ color: 0xf4c430, specular: 0xfff8cc, shininess: 90, flatShading: true }),
-      metalMat: new THREE.MeshPhongMaterial({ color: 0xd9a11e, specular: 0xfff4b0, shininess: 85, flatShading: true })
+      stockMat: new THREE.MeshStandardMaterial({ color: 0xf4c430, metalness: 0.9, roughness: 0.18 }),
+      metalMat: new THREE.MeshStandardMaterial({ color: 0xd9a11e, metalness: 0.92, roughness: 0.2 })
     };
   }
   const tex = getFinishTexture(style);
   if (tex) {
     return {
-      stockMat: new THREE.MeshLambertMaterial({ map: tex, flatShading: true }),
-      metalMat: new THREE.MeshPhongMaterial({
+      stockMat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 }),
+      metalMat: new THREE.MeshStandardMaterial({
         color: style === 'rainbow' || style === 'ducky' ? 0xffffff : 0x3a4046,
-        map: style === 'rainbow' || style === 'ducky' ? tex : null,
-        shininess: 45,
-        flatShading: true
+        map: style === 'rainbow' || style === 'ducky' ? tex : getTexture('gunmetal'),
+        metalness: 0.55,
+        roughness: 0.35
       })
     };
   }
   return {
-    stockMat: new THREE.MeshLambertMaterial({ color: 0x734625, flatShading: true }),
-    metalMat: new THREE.MeshPhongMaterial({ color: 0x2c3238, specular: 0x8090a0, shininess: 50, flatShading: true })
+    stockMat: new THREE.MeshStandardMaterial({ map: getTexture('walnutWood'), roughness: 0.55 }),
+    metalMat: new THREE.MeshStandardMaterial({ map: getTexture('gunmetal'), metalness: 0.72, roughness: 0.32 })
   };
 }
 
@@ -120,8 +121,9 @@ export function buildWeaponMesh(weaponKey, loadoutForWeapon) {
   const stats = computeWeaponStats(weaponKey, loadoutForWeapon);
   const fx = stats.fx;
   const { stockMat, metalMat } = getFinishMaterials(fx.finishStyle);
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x1d2024, flatShading: true });
-  const brassMat = new THREE.MeshPhongMaterial({ color: 0xdba93b, specular: 0xfff3c4, shininess: 85, flatShading: true });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, metalness: 0.45, roughness: 0.45 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xc8d0d6, metalness: 0.88, roughness: 0.22 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xdba93b, metalness: 0.82, roughness: 0.25 });
 
   const root = new THREE.Group();
   const refs = {
@@ -134,87 +136,128 @@ export function buildWeaponMesh(weaponKey, loadoutForWeapon) {
   };
 
   const isShotgun = weaponKey === 'shotgun';
-  const barrelLen = (isShotgun ? 0.56 : 0.62) + (fx.longBarrel ? 0.24 : 0);
-  const barrelRadius = fx.heavyBarrel ? 0.025 : isShotgun ? 0.022 : 0.017;
+  const barrelLen = (isShotgun ? 0.58 : 0.64) + (fx.longBarrel ? 0.24 : 0);
+  const barrelRadius = fx.heavyBarrel ? 0.023 : isShotgun ? 0.02 : 0.0155;
 
-  // 1. Stock (or Boing Spring Stock!)
+  // 1. Realistic Contoured Stock (or Boing Spring Stock!)
   if (fx.springStock) {
     const springGroup = new THREE.Group();
     springGroup.position.set(0, -0.02, 0.14);
     for (let i = 0; i < 6; i++) {
-      const coil = new THREE.Mesh(
-        new THREE.TorusGeometry(0.036, 0.008, 6, 12),
-        brassMat
-      );
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 8, 16), brassMat);
       coil.position.set(0, -0.02 * (i * 0.2), i * 0.042);
       springGroup.add(coil);
     }
-    const buttPad = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.025), darkMat);
+    const buttPad = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.025), darkMat);
     buttPad.position.set(0, -0.02, 0.27);
     springGroup.add(buttPad);
     root.add(springGroup);
     refs.springGroup = springGroup;
   } else {
     const useStockMat = fx.carbon ? darkMat : stockMat;
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.088, 0.32), useStockMat);
-    stock.position.set(0, -0.03, 0.26);
-    stock.rotation.x = 0.08;
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.095, 0.07), useStockMat);
-    grip.position.set(0, -0.06, 0.11);
-    grip.rotation.x = -0.32;
-    root.add(stock, grip);
+    const stockBody = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.078, 0.3), useStockMat);
+    stockBody.position.set(0, -0.028, 0.26);
+    stockBody.rotation.x = 0.09;
+    // Raised Monte Carlo cheek rest & rubber recoil buttpad
+    const cheekRest = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.14, 6, 8), useStockMat);
+    cheekRest.rotation.x = Math.PI / 2;
+    cheekRest.position.set(-0.008, 0.01, 0.25);
+    const buttPad = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.092, 0.02), darkMat);
+    buttPad.position.set(0, -0.038, 0.415);
+    buttPad.rotation.x = 0.09;
+    const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.075, 6, 8), useStockMat);
+    grip.position.set(0, -0.055, 0.105);
+    grip.rotation.x = -0.38;
+    root.add(stockBody, cheekRest, buttPad, grip);
   }
 
-  // 2. Receiver & Trigger Guard
-  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.075, 0.26), metalMat);
-  receiver.position.set(0, 0.015, -0.02);
-  const trigGuard = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.036, 0.06), darkMat);
-  trigGuard.position.set(0, -0.035, 0.03);
-  root.add(receiver, trigGuard);
+  // 2. Sculpted Receiver, Picatinny Rail, Ejection Port & Curved Trigger
+  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.068, 0.26), metalMat);
+  receiver.position.set(0, 0.016, -0.02);
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.22), darkMat);
+  topRail.position.set(0, 0.054, -0.02);
+  const ejectPort = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.022, 0.085), chromeMat);
+  ejectPort.position.set(0.024, 0.024, -0.02);
+  const trigGuard = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 6, 12), darkMat);
+  trigGuard.rotation.y = Math.PI / 2;
+  trigGuard.position.set(0, -0.03, 0.03);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.022, 0.008), chromeMat);
+  trigger.position.set(0, -0.026, 0.032);
+  trigger.rotation.x = 0.25;
+  root.add(receiver, topRail, ejectPort, trigGuard, trigger);
 
   if (!isShotgun) {
-    // Bolt handle on right side
-    const boltStem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 5), brassMat);
+    const boltBody = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.09, 10), chromeMat);
+    boltBody.rotation.x = Math.PI / 2;
+    boltBody.position.set(0.018, 0.028, 0.0);
+    const boltStem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.048, 8), chromeMat);
     boltStem.rotation.z = Math.PI / 2;
-    boltStem.position.set(0.042, 0.03, 0.03);
-    const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 5), brassMat);
-    boltKnob.position.set(0.068, 0.026, 0.03);
-    root.add(boltStem, boltKnob);
+    boltStem.position.set(0.038, 0.026, 0.032);
+    const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), darkMat);
+    boltKnob.position.set(0.064, 0.02, 0.032);
+    root.add(boltBody, boltStem, boltKnob);
   }
 
-  // 3. Forend / Pump
+  // 3. Realistic Rounded Forend / Ribbed Shotgun Pump
   const forendMat = fx.carbon ? darkMat : stockMat;
-  const forend = new THREE.Mesh(
-    new THREE.BoxGeometry(0.054, 0.052, isShotgun ? 0.22 : 0.28),
-    forendMat
-  );
-  forend.position.set(0, -0.015, -0.26);
-  root.add(forend);
+  if (isShotgun) {
+    const pump = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.19, 6, 10), forendMat);
+    pump.rotation.x = Math.PI / 2;
+    pump.position.set(0, -0.006, -0.29);
+    root.add(pump);
+    for (let r = 0; r < 5; r++) {
+      const groove = new THREE.Mesh(new THREE.TorusGeometry(0.0265, 0.003, 5, 12), darkMat);
+      groove.position.set(0, -0.006, -0.23 - r * 0.03);
+      root.add(groove);
+    }
+    [-0.018, 0.018].forEach((bx) => {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 6), chromeMat);
+      bar.rotation.x = Math.PI / 2;
+      bar.position.set(bx, 0.002, -0.17);
+      root.add(bar);
+    });
+  } else {
+    const forend = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.28, 6, 10), forendMat);
+    forend.rotation.x = Math.PI / 2;
+    forend.scale.set(0.95, 1, 0.78);
+    forend.position.set(0, -0.004, -0.27);
+    root.add(forend);
+  }
 
-  // 4. Barrel (and Shotgun under-tube)
+  // 4. Stepped Tapered Barrel (+ Ventilated Rib on Shotgun)
   const barrelZ = -0.14 - barrelLen / 2;
   const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(barrelRadius, barrelRadius * 1.12, barrelLen, 8),
+    new THREE.CylinderGeometry(barrelRadius, barrelRadius * 1.18, barrelLen, 16),
     metalMat
   );
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0.036, barrelZ);
   root.add(barrel);
 
+  const muzzleZ = -0.14 - barrelLen;
+  const crown = new THREE.Mesh(
+    new THREE.CylinderGeometry(barrelRadius * 0.65, barrelRadius * 0.65, 0.012, 12),
+    darkMat
+  );
+  crown.rotation.x = Math.PI / 2;
+  crown.position.set(0, 0.036, muzzleZ);
+  root.add(crown);
+
   if (isShotgun) {
-    const magTubeLen = loadoutForWeapon.magazine === 'mag_ext' || loadoutForWeapon.magazine === 'mag_drum'
-      ? barrelLen * 0.94
-      : barrelLen * 0.72;
-    const tube = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.015, 0.015, magTubeLen, 7),
-      darkMat
-    );
+    const ventRib = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.008, barrelLen - 0.04), darkMat);
+    ventRib.position.set(0, 0.056, barrelZ);
+    root.add(ventRib);
+
+    const magTubeLen =
+      loadoutForWeapon.magazine === 'mag_ext' || loadoutForWeapon.magazine === 'mag_drum'
+        ? barrelLen * 0.94
+        : barrelLen * 0.72;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, magTubeLen, 12), darkMat);
     tube.rotation.x = Math.PI / 2;
-    tube.position.set(0, 0.003, -0.14 - magTubeLen / 2);
+    tube.position.set(0, 0.004, -0.14 - magTubeLen / 2);
     root.add(tube);
   }
 
-  const muzzleZ = -0.14 - barrelLen;
   refs.muzzleLocalPos.set(0, 0.036, muzzleZ - 0.06);
 
   // 5. OPTIC MODS
@@ -508,32 +551,34 @@ export function createWeaponSystem(mainScene) {
 
   // 2) Gunsmith 3D Turntable Scene
   const gunsmithScene = new THREE.Scene();
-  gunsmithScene.background = new THREE.Color(0x281c14);
+  gunsmithScene.background = new THREE.Color(0x3b2d22);
   const gunsmithCamera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 50);
-  gunsmithCamera.position.set(0, 0.25, 1.18);
+  gunsmithCamera.position.set(0.06, 0.25, 1.56);
 
-  const gsHemi = new THREE.HemisphereLight(0xffe4b8, 0x3b2a1c, 1.15);
-  const gsSpot = new THREE.SpotLight(0xffe4ad, 3.2, 10, Math.PI / 4, 0.5);
-  gsSpot.position.set(1.2, 2.2, 1.8);
-  const gsFill = new THREE.PointLight(0xffb463, 1.4, 8);
-  gsFill.position.set(-1.5, 0.8, 1.0);
-  gunsmithScene.add(gsHemi, gsSpot, gsFill);
+  const gsHemi = new THREE.HemisphereLight(0xfff0d4, 0x5c4430, 1.85);
+  const gsSpot = new THREE.SpotLight(0xfff0c8, 5.2, 12, Math.PI / 3, 0.45);
+  gsSpot.position.set(1.4, 2.4, 2.2);
+  const gsFill = new THREE.PointLight(0xffcb82, 2.6, 10);
+  gsFill.position.set(-1.6, 0.9, 1.4);
+  const gsRim = new THREE.DirectionalLight(0xffe8c4, 1.6);
+  gsRim.position.set(-1.2, 1.8, -1.8);
+  gunsmithScene.add(gsHemi, gsSpot, gsFill, gsRim);
 
   // Wooden Workbench backdrop for Gunsmith
   const gsBench = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.85, 0.9, 0.14, 16),
-    new THREE.MeshLambertMaterial({ color: 0x6e4726, flatShading: true })
+    new THREE.CylinderGeometry(0.95, 1.0, 0.14, 20),
+    new THREE.MeshStandardMaterial({ map: getTexture('logWood'), roughness: 0.78 })
   );
-  gsBench.position.set(0, -0.34, 0);
+  gsBench.position.set(-0.22, -0.34, 0);
   const gsStandPost = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.03, 0.04, 0.24, 6),
-    new THREE.MeshLambertMaterial({ color: 0x3a2b1c, flatShading: true })
+    new THREE.CylinderGeometry(0.03, 0.04, 0.24, 8),
+    new THREE.MeshStandardMaterial({ color: 0x3a2b1c, roughness: 0.8 })
   );
-  gsStandPost.position.set(0, -0.18, 0);
+  gsStandPost.position.set(-0.22, -0.18, 0);
   gunsmithScene.add(gsBench, gsStandPost);
 
   const gsTurntable = new THREE.Group();
-  gsTurntable.position.set(-0.18, 0.02, 0);
+  gsTurntable.position.set(-0.22, 0.04, 0);
   gunsmithScene.add(gsTurntable);
 
   // Green laser beam & dot in world space
@@ -791,7 +836,7 @@ export function createWeaponSystem(mainScene) {
     state.springPhase += dt * 32;
     state.springAmp *= Math.max(0, 1 - dt * 4.5);
 
-    const targetAds = playerState.aiming && !playerState.onAtv ? 1 : 0;
+    const targetAds = playerState.aiming && !playerState.onAtv && !playerState.onHeli ? 1 : 0;
     state.adsBlend += (targetAds - state.adsBlend) * Math.min(1, dt * 12);
 
     // Update Gunsmith Turntable & animations
@@ -814,7 +859,7 @@ export function createWeaponSystem(mainScene) {
     }
 
     // First-person weapon pose, sway, bob & silly mod motion
-    const showFp = !playerState.onAtv && !playerState.inGunsmith && state.activeKey !== 'binoculars' && !(state.adsBlend > 0.72 && state.stats.fx.overlay !== 'none' && state.stats.fx.overlay !== 'googly');
+    const showFp = !playerState.onAtv && !playerState.onHeli && !playerState.inGunsmith && state.activeKey !== 'binoculars' && !(state.adsBlend > 0.72 && state.stats.fx.overlay !== 'none' && state.stats.fx.overlay !== 'googly');
     fpWeaponHolder.visible = showFp;
 
     if (showFp && state.fpBuilt) {
@@ -874,7 +919,7 @@ export function createWeaponSystem(mainScene) {
     }
 
     // Green Laser Pointer Raycast in World
-    if (state.stats?.fx.laser && state.activeKey !== 'binoculars' && !playerState.onAtv && !playerState.inGunsmith) {
+    if (state.stats?.fx.laser && state.activeKey !== 'binoculars' && !playerState.onAtv && !playerState.onHeli && !playerState.inGunsmith) {
       const dir = new THREE.Vector3();
       camera.getWorldDirection(dir);
       const start = camera.position.clone().add(new THREE.Vector3(0, -0.08, 0)).addScaledVector(dir, 0.65);

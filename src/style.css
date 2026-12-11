@@ -316,7 +316,7 @@ html, body {
 
 .interact-prompt {
   position: absolute;
-  bottom: 112px;
+  bottom: 180px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(34, 24, 14, 0.92);
@@ -1045,3 +1045,62 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+.map-picker-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--amber-bright);
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.map-picker {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.map-picker-compact {
+  margin: 12px 0 4px;
+  justify-content: flex-start;
+}
+
+.map-choice-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-brass);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.map-choice-btn:hover {
+  transform: translateY(-1px);
+  color: var(--cream);
+}
+.map-choice-btn.active {
+  background: linear-gradient(180deg, var(--pine-bright), var(--pine));
+  border-color: #a9eba9;
+  color: #ffffff;
+}
+
+.boat-banner {
+  margin-bottom: 6px;
+  background: rgba(34, 54, 28, 0.92);
+  border: 1px solid #84c96b;
+  color: #e6ffd9;
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dot-boat { background: #4e7036; border: 1px solid #fff; }
+.dot-heli { background: #f2c138; border: 1px solid #222; }
+
