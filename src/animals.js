@@ -116,128 +116,326 @@ export const SPECIES_INFO = {
   }
 };
 
-function addJointedLeg(root, x, hipY, z, len, rTop, rBot, furMat, footMat) {
+function makeLatheTorso(zProfile, mat, widthScale = 1, heightScale = 1, radialSegs = 16) {
+  const pts = zProfile.map(([z, r]) => new THREE.Vector2(Math.max(0.001, r), z));
+  const geo = new THREE.LatheGeometry(pts, radialSegs);
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.x = Math.PI / 2;
+  m.scale.set(widthScale, 1, heightScale);
+  m.castShadow = true;
+  return m;
+}
+
+function makeCurvedHorn(points, rStart, rEnd, mat, tubularSegs = 14, radialSegs = 8) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  const geo = new THREE.TubeGeometry(curve, tubularSegs, rStart, radialSegs, false);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const ringIdx = Math.floor(i / (radialSegs + 1));
+    const t = ringIdx / tubularSegs;
+    curve.getPointAt(Math.min(1, Math.max(0, t)), c);
+    v.fromBufferAttribute(pos, i).sub(c);
+    const scale = rStart > 0 ? THREE.MathUtils.lerp(1, rEnd / rStart, t) : 1;
+    v.multiplyScalar(scale).add(c);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  return m;
+}
+
+function addAnimalEyes(parent, x, y, z, r = 0.032, irisColor = 0x2b190c) {
+  const eyeMat = new THREE.MeshStandardMaterial({ color: irisColor, roughness: 0.18, metalness: 0.1 });
+  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const lidMat = new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.7 });
+  [-1, 1].forEach((s) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), eyeMat);
+    eye.position.set(s * x, y, z);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(r * 0.34, 6, 5), shineMat);
+    shine.position.set(s * (x + r * 0.28), y + r * 0.32, z + r * 0.72);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.35, r * 1.1, 4, 6), lidMat);
+    brow.rotation.z = Math.PI / 2 - s * 0.18;
+    brow.position.set(s * x, y + r * 0.88, z - r * 0.08);
+    parent.add(eye, shine, brow);
+  });
+}
+
+function addJointedLeg(root, x, hipY, z, len, rTop, rBot, upperMat, footMat, lowerMat = null, isHind = false, isPaw = false) {
   const lp = new THREE.Group();
   lp.position.set(x, hipY, z);
-  const limb = new THREE.Mesh(new THREE.CapsuleGeometry(rTop, len * 0.65, 6, 8), furMat);
-  limb.position.y = -len * 0.45;
-  limb.castShadow = true;
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(rBot * 0.95, rBot * 1.1, len * 0.2, 8), footMat);
-  foot.position.set(0, -len * 0.88, 0.02);
-  lp.add(limb, foot);
+  const shinMat = lowerMat || upperMat;
+
+  const upperLen = len * 0.52;
+  const lowerLen = len * 0.44;
+  const kneeAngle = isHind ? -0.22 : 0.14;
+  const shinAngle = isHind ? 0.18 : -0.06;
+
+  // Muscular upper thigh / shoulder (thick at hip, tapering to knee) with rounded hip cap
+  const hipCap = new THREE.Mesh(new THREE.SphereGeometry(rTop * 1.08, 10, 8), upperMat);
+  hipCap.position.set(0, -rTop * 0.15, 0);
+  const upper = new THREE.Mesh(new THREE.CylinderGeometry(rTop * 1.08, rTop * 0.76, upperLen, 10), upperMat);
+  upper.position.set(0, -upperLen * 0.46, Math.sin(kneeAngle) * upperLen * 0.35);
+  upper.rotation.x = kneeAngle;
+  upper.castShadow = true;
+  lp.add(hipCap);
+
+  // Knee / hock joint
+  const kneeZ = Math.sin(kneeAngle) * upperLen * 0.82;
+  const kneeY = -Math.cos(kneeAngle) * upperLen * 0.88;
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(rTop * 0.78, 8, 6), shinMat);
+  joint.position.set(0, kneeY, kneeZ);
+
+  // Tapered lower cannon / shin (wider at knee, slender at ankle)
+  const lower = new THREE.Mesh(new THREE.CylinderGeometry(rTop * 0.74, rBot * 0.92, lowerLen, 10), shinMat);
+  lower.position.set(0, kneeY - lowerLen * 0.48, kneeZ + Math.sin(shinAngle) * lowerLen * 0.42);
+  lower.rotation.x = shinAngle;
+  lower.castShadow = true;
+
+  // Hoof or Paw at ground level (y = -len)
+  const footZ = kneeZ + Math.sin(shinAngle) * lowerLen * 0.85 + 0.025;
+  if (isPaw) {
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(rBot * 1.25, 10, 8), footMat);
+    paw.scale.set(1.05, 0.55, 1.38);
+    paw.position.set(0, -len + rBot * 0.45, footZ + 0.02);
+    paw.castShadow = true;
+    lp.add(paw);
+  } else {
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(rBot * 0.9, rBot * 1.18, len * 0.14, 10), footMat);
+    hoof.position.set(0, -len + len * 0.07, footZ);
+    hoof.castShadow = true;
+    lp.add(hoof);
+  }
+
+  lp.add(upper, joint, lower);
   root.add(lp);
   return lp;
 }
 
 function buildBisonMesh() {
   const g = new THREE.Group();
-  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('bisonFur'), roughness: 0.9 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x29180d, roughness: 0.92 });
-  const hornMat = new THREE.MeshStandardMaterial({ color: 0xe3d8be, roughness: 0.45 });
-  const hoofMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.6 });
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('bisonFur'), roughness: 0.88 });
+  const capeMat = new THREE.MeshStandardMaterial({ color: 0x2c190c, roughness: 0.92 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0xdfd3b6, roughness: 0.42 });
+  const hoofMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.55 });
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.05, 8, 12), furMat);
-  torso.rotation.x = Math.PI / 2;
-  torso.position.set(0, 1.18, -0.15);
-  torso.castShadow = true;
+  // Sculpted torso: narrow hindquarters -> deep shaggy chest
+  const torso = makeLatheTorso(
+    [[-1.02, 0.02], [-0.88, 0.36], [-0.55, 0.48], [-0.15, 0.52], [0.35, 0.62], [0.75, 0.58], [0.96, 0.34], [1.02, 0.02]],
+    furMat, 0.86, 1.08, 16
+  );
+  torso.position.set(0, 1.18, -0.05);
 
-  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), darkMat);
-  hump.scale.set(0.86, 1.08, 1.05);
-  hump.position.set(0, 1.42, 0.42);
-  hump.castShadow = true;
+  // Shaggy shoulder cape & iconic high hump
+  const hump = makeLatheTorso(
+    [[-0.48, 0.02], [-0.25, 0.56], [0.08, 0.68], [0.38, 0.58], [0.55, 0.25], [0.6, 0.02]],
+    capeMat, 0.84, 1.06, 14
+  );
+  hump.position.set(0, 1.44, 0.38);
 
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 1.24, 0.96);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), darkMat);
-  head.scale.set(0.9, 1.05, 1.12);
-  head.position.set(0, -0.04, 0.28);
-  head.castShadow = true;
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), hoofMat);
-  snout.position.set(0, -0.2, 0.56);
-  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 7), darkMat);
-  beard.rotation.x = Math.PI;
-  beard.position.set(0, -0.42, 0.36);
-  headPivot.add(head, snout, beard);
+  headPivot.position.set(0, 1.22, 0.94);
+
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 12), capeMat);
+  skull.scale.set(0.92, 1.02, 1.12);
+  skull.position.set(0, -0.02, 0.24);
+  skull.castShadow = true;
+
+  // Woolly forehead cap
+  const woolCap = new THREE.Mesh(new THREE.SphereGeometry(0.33, 12, 10), capeMat);
+  woolCap.scale.set(0.98, 0.78, 0.92);
+  woolCap.position.set(0, 0.16, 0.25);
+
+  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.21, 0.24, 10), hoofMat);
+  snout.rotation.x = Math.PI / 2 + 0.22;
+  snout.scale.set(1.12, 1, 0.82);
+  snout.position.set(0, -0.18, 0.52);
+
+  // Layered shaggy chin beard
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.44, 8), capeMat);
+  beard.rotation.x = Math.PI - 0.12;
+  beard.position.set(0, -0.44, 0.36);
+
+  addAnimalEyes(headPivot, 0.22, 0.04, 0.4, 0.036, 0x24150a);
 
   [-1, 1].forEach((s) => {
-    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 7, 10, Math.PI * 0.72), hornMat);
-    horn.position.set(s * 0.28, 0.12, 0.26);
-    horn.rotation.y = s === 1 ? -Math.PI / 2 : Math.PI / 2;
-    horn.rotation.x = -0.3;
-    headPivot.add(horn);
+    const horn = makeCurvedHorn(
+      [[s * 0.26, 0.1, 0.22], [s * 0.42, 0.14, 0.26], [s * 0.44, 0.28, 0.3], [s * 0.32, 0.38, 0.32]],
+      0.055, 0.012, hornMat
+    );
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 7), capeMat);
+    ear.rotation.z = -s * 1.1;
+    ear.position.set(s * 0.3, 0.02, 0.12);
+    headPivot.add(horn, ear);
   });
+  headPivot.add(skull, woolCap, snout, beard);
 
   const legs = [
-    addJointedLeg(g, -0.36, 0.92, 0.54, 0.92, 0.14, 0.11, darkMat, hoofMat),
-    addJointedLeg(g, 0.36, 0.92, 0.54, 0.92, 0.14, 0.11, darkMat, hoofMat),
-    addJointedLeg(g, -0.34, 0.92, -0.74, 0.92, 0.13, 0.1, furMat, hoofMat),
-    addJointedLeg(g, 0.34, 0.92, -0.74, 0.92, 0.13, 0.1, furMat, hoofMat)
+    addJointedLeg(g, -0.34, 0.94, 0.52, 0.94, 0.16, 0.095, capeMat, hoofMat, furMat, false),
+    addJointedLeg(g, 0.34, 0.94, 0.52, 0.94, 0.16, 0.095, capeMat, hoofMat, furMat, false),
+    addJointedLeg(g, -0.31, 0.94, -0.72, 0.94, 0.15, 0.09, furMat, hoofMat, furMat, true),
+    addJointedLeg(g, 0.31, 0.94, -0.72, 0.94, 0.15, 0.09, furMat, hoofMat, furMat, true)
   ];
 
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.025, 0.56, 6), darkMat);
-  tail.position.set(0, 1.24, -1.16);
-  tail.rotation.x = -0.35;
+  const tail = new THREE.Group();
+  tail.position.set(0, 1.26, -1.04);
+  const tailStem = makeCurvedTube([[0, 0, 0], [0, -0.18, -0.1], [0, -0.45, -0.14]], 0.032, 0.018, furMat);
+  const tailTuft = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 8), capeMat);
+  tailTuft.rotation.x = Math.PI;
+  tailTuft.position.set(0, -0.52, -0.15);
+  tail.add(tailStem, tailTuft);
 
   g.add(torso, hump, headPivot, tail);
   return { root: g, legs, headPivot, wings: [], tail };
 }
 
+function makeCurvedTube(points, rStart, rEnd, mat) {
+  return makeCurvedHorn(points, rStart, rEnd, mat, 10, 7);
+}
+
 function buildMooseMesh() {
   const g = new THREE.Group();
-  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('mooseFur'), roughness: 0.88 });
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x6b5846, roughness: 0.88 });
-  const hoofMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.6 });
-  const antlerMat = new THREE.MeshStandardMaterial({ color: 0xe3d6bd, roughness: 0.55 });
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('mooseFur'), roughness: 0.86 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x7a654f, roughness: 0.88 });
+  const hoofMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.55 });
+  const antlerMat = new THREE.MeshStandardMaterial({ map: getTexture('antlerBone'), roughness: 0.56 });
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1.12, 8, 12), furMat);
-  torso.rotation.x = Math.PI / 2;
-  torso.position.set(0, 1.48, -0.1);
-  torso.castShadow = true;
+  // Tall, deep-chested moose body
+  const torso = makeLatheTorso(
+    [[-1.02, 0.02], [-0.85, 0.38], [-0.4, 0.48], [0.15, 0.54], [0.65, 0.56], [0.94, 0.36], [1.0, 0.02]],
+    furMat, 0.82, 1.1, 16
+  );
+  torso.position.set(0, 1.5, -0.05);
 
-  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), furMat);
-  shoulder.scale.set(0.9, 1.1, 1.0);
-  shoulder.position.set(0, 1.66, 0.45);
+  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), furMat);
+  shoulder.scale.set(0.84, 1.15, 0.96);
+  shoulder.position.set(0, 1.72, 0.44);
   shoulder.castShadow = true;
 
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 1.68, 0.96);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.56, 10), furMat);
-  neck.rotation.x = 0.82;
-  neck.position.set(0, -0.02, 0.18);
-  const skull = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.38, 6, 8), furMat);
-  skull.rotation.x = Math.PI / 2 + 0.3;
-  skull.position.set(0, 0.08, 0.54);
-  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), furMat);
-  muzzle.scale.set(0.95, 0.85, 1.25);
-  muzzle.position.set(0, -0.02, 0.78);
-  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 6), furMat);
-  bell.rotation.x = Math.PI;
-  bell.position.set(0, -0.22, 0.34);
-  headPivot.add(neck, skull, muzzle, bell);
+  headPivot.position.set(0, 1.72, 0.92);
 
-  // Sweeping Palmate Moose Antlers with Tines
-  [-1, 1].forEach((s) => {
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.35, 6), antlerMat);
-    beam.position.set(s * 0.24, 0.3, 0.38);
-    beam.rotation.z = -s * 0.85;
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.055, 0.32), antlerMat);
-    palm.position.set(s * 0.52, 0.44, 0.36);
-    palm.rotation.z = s * 0.42;
-    palm.rotation.y = s * 0.2;
-    headPivot.add(beam, palm);
-    for (let t = 0; t < 3; t++) {
-      const tine = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.22, 5), antlerMat);
-      tine.position.set(s * (0.52 + t * 0.09), 0.56 + t * 0.03, 0.25 + t * 0.11);
-      tine.rotation.z = -s * 0.3;
-      headPivot.add(tine);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.58, 12), furMat);
+  neck.rotation.x = 0.78;
+  neck.position.set(0, 0.0, 0.18);
+  neck.castShadow = true;
+
+  // Long moose skull + bulbous overhanging muzzle
+  const skull = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.34, 8, 10), furMat);
+  skull.rotation.x = Math.PI / 2 + 0.34;
+  skull.scale.set(0.92, 1, 1.05);
+  skull.position.set(0, 0.08, 0.52);
+
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), furMat);
+  muzzle.scale.set(0.92, 0.88, 1.32);
+  muzzle.position.set(0, -0.04, 0.78);
+
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), hoofMat);
+  noseTip.scale.set(1.1, 0.8, 0.9);
+  noseTip.position.set(0, -0.05, 0.93);
+
+  // Iconic moose bell (dewlap)
+  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 8), furMat);
+  bell.rotation.x = Math.PI;
+  bell.position.set(0, -0.24, 0.32);
+
+  addAnimalEyes(headPivot, 0.135, 0.14, 0.56, 0.03, 0x26170b);
+
+  // 3D Cupped Palmate Moose Antlers with Curved Brow & Main Tines
+  function buildCuppedPalmGeo(lenX, widthZ, thickY, cupLift, sweepBack) {
+    const geo = new THREE.BoxGeometry(lenX, thickY, widthZ, 12, 2, 10);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i) + lenX * 0.5; // 0 .. lenX
+      const ly = pos.getY(i);
+      const lz = pos.getZ(i);
+      const u = THREE.MathUtils.clamp(lx / lenX, 0, 1);
+      const v = lz / (widthZ * 0.5); // -1 .. 1
+      const zTaper = 0.28 + 0.72 * Math.pow(u, 0.65);
+      const newZ = lz * zTaper - sweepBack * u * u;
+      const newY = ly * (1 - 0.35 * u) + cupLift * u * u + 0.055 * v * v;
+      pos.setXYZ(i, lx, newY, newZ);
     }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const mainPalmGeo = buildCuppedPalmGeo(0.56, 0.46, 0.036, 0.34, 0.11);
+  const browPalmGeo = buildCuppedPalmGeo(0.22, 0.17, 0.028, 0.08, -0.04);
+
+  [-1, 1].forEach((s) => {
+    const antlerSide = new THREE.Group();
+    antlerSide.position.set(s * 0.11, 0.22, 0.42);
+    if (s === -1) antlerSide.rotation.y = Math.PI; // Cleanly mirror without negative scale normals
+
+    // Thick pedicle / beam curving out & slightly down before cupping up
+    const beam = makeCurvedHorn(
+      [[0, 0, 0], [0.14, 0.04, -0.02], [0.25, 0.11, -0.04]],
+      0.048, 0.036, antlerMat, 10, 8
+    );
+    antlerSide.add(beam);
+
+    // Main 3D cupped palm
+    const palmGroup = new THREE.Group();
+    palmGroup.position.set(0.23, 0.1, -0.04);
+    palmGroup.rotation.x = 0.24;
+    palmGroup.rotation.y = s === 1 ? -0.18 : 0.18;
+    const palm = new THREE.Mesh(mainPalmGeo, antlerMat);
+    palm.castShadow = true;
+    palmGroup.add(palm);
+
+    // 7 Curved 3D Tines growing seamlessly from the cupped outer rim
+    const tineConfigs = [
+      [0.47, 0.24, 0.17, 0.16, 0.14],
+      [0.53, 0.29, 0.1, 0.17, 0.1],
+      [0.55, 0.33, 0.02, 0.18, 0.06],
+      [0.56, 0.34, -0.06, 0.17, 0.02],
+      [0.54, 0.31, -0.14, 0.15, -0.02],
+      [0.5, 0.27, -0.21, 0.13, -0.05],
+      [0.43, 0.21, -0.26, 0.1, -0.08]
+    ];
+    tineConfigs.forEach(([rx, ry, rz, upH, fwdZ]) => {
+      const tine = makeCurvedHorn(
+        [
+          [rx - 0.02, ry - 0.01, rz],
+          [rx + 0.06, ry + upH * 0.55, rz + fwdZ * 0.4],
+          [rx + 0.04, ry + upH, rz + fwdZ]
+        ],
+        0.022, 0.005, antlerMat, 8, 6
+      );
+      palmGroup.add(tine);
+    });
+    antlerSide.add(palmGroup);
+
+    // Forward brow palm + 2 forward-curving brow tines
+    const browGroup = new THREE.Group();
+    browGroup.position.set(0.16, 0.07, 0.03);
+    browGroup.rotation.y = s === 1 ? 1.32 : -1.32;
+    browGroup.rotation.z = -0.06;
+    const browPalm = new THREE.Mesh(browPalmGeo, antlerMat);
+    browPalm.castShadow = true;
+    const bt1 = makeCurvedHorn([[0.19, 0.07, 0.05], [0.28, 0.13, 0.08], [0.31, 0.21, 0.1]], 0.019, 0.004, antlerMat, 7, 6);
+    const bt2 = makeCurvedHorn([[0.19, 0.07, -0.04], [0.27, 0.12, -0.05], [0.3, 0.19, -0.04]], 0.018, 0.004, antlerMat, 7, 6);
+    browGroup.add(browPalm, bt1, bt2);
+    antlerSide.add(browGroup);
+
+    headPivot.add(antlerSide);
+
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.16, 4, 6), furMat);
+    ear.rotation.z = -s * 0.85;
+    ear.position.set(s * 0.18, 0.22, 0.34);
+    headPivot.add(ear);
   });
 
+  headPivot.add(neck, skull, muzzle, noseTip, bell);
+
   const legs = [
-    addJointedLeg(g, -0.32, 1.24, 0.52, 1.24, 0.11, 0.09, legMat, hoofMat),
-    addJointedLeg(g, 0.32, 1.24, 0.52, 1.24, 0.11, 0.09, legMat, hoofMat),
-    addJointedLeg(g, -0.3, 1.24, -0.68, 1.24, 0.11, 0.09, legMat, hoofMat),
-    addJointedLeg(g, 0.3, 1.24, -0.68, 1.24, 0.11, 0.09, legMat, hoofMat)
+    addJointedLeg(g, -0.3, 1.28, 0.5, 1.28, 0.12, 0.07, furMat, hoofMat, legMat, false),
+    addJointedLeg(g, 0.3, 1.28, 0.5, 1.28, 0.12, 0.07, furMat, hoofMat, legMat, false),
+    addJointedLeg(g, -0.28, 1.28, -0.66, 1.28, 0.12, 0.07, furMat, hoofMat, legMat, true),
+    addJointedLeg(g, 0.28, 1.28, -0.66, 1.28, 0.12, 0.07, furMat, hoofMat, legMat, true)
   ];
 
   g.add(torso, shoulder, headPivot);
@@ -246,132 +444,184 @@ function buildMooseMesh() {
 
 function buildBearMesh() {
   const g = new THREE.Group();
-  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('bearFur'), roughness: 0.9 });
-  const muzzleMat = new THREE.MeshStandardMaterial({ color: 0x876847, roughness: 0.82 });
-  const clawMat = new THREE.MeshStandardMaterial({ color: 0x141212, roughness: 0.5 });
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('bearFur'), roughness: 0.88 });
+  const muzzleMat = new THREE.MeshStandardMaterial({ color: 0x8f6f4d, roughness: 0.8 });
+  const innerEarMat = new THREE.MeshStandardMaterial({ color: 0x4d3a2c, roughness: 0.85 });
+  const clawMat = new THREE.MeshStandardMaterial({ color: 0x161414, roughness: 0.45 });
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 0.88, 8, 12), furMat);
-  torso.rotation.x = Math.PI / 2;
-  torso.position.set(0, 0.88, -0.05);
-  torso.castShadow = true;
+  // Heavy muscular bear torso with slight shoulder hump
+  const torso = makeLatheTorso(
+    [[-0.88, 0.02], [-0.72, 0.46], [-0.35, 0.56], [0.1, 0.52], [0.48, 0.55], [0.78, 0.42], [0.88, 0.02]],
+    furMat, 0.94, 1.0, 16
+  );
+  torso.position.set(0, 0.9, -0.05);
 
-  const rump = new THREE.Mesh(new THREE.SphereGeometry(0.54, 10, 8), furMat);
-  rump.position.set(0, 0.9, -0.4);
-  rump.castShadow = true;
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 10), furMat);
+  hump.scale.set(0.9, 0.9, 0.95);
+  hump.position.set(0, 1.08, 0.36);
 
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.98, 0.72);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), furMat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 14, 12), furMat);
+  head.scale.set(1.04, 0.96, 1.02);
   head.position.set(0, 0.02, 0.18);
   head.castShadow = true;
-  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.26, 8), muzzleMat);
-  snout.rotation.x = Math.PI / 2;
-  snout.position.set(0, -0.05, 0.44);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), clawMat);
-  nose.position.set(0, -0.02, 0.56);
-  headPivot.add(head, snout, nose);
+
+  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.165, 0.28, 10), muzzleMat);
+  snout.rotation.x = Math.PI / 2 + 0.08;
+  snout.scale.set(1.05, 1, 0.86);
+  snout.position.set(0, -0.06, 0.44);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), clawMat);
+  nose.scale.set(1.15, 0.85, 0.9);
+  nose.position.set(0, -0.02, 0.58);
+
+  addAnimalEyes(headPivot, 0.145, 0.075, 0.4, 0.028, 0x1a1008);
 
   [-1, 1].forEach((s) => {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), furMat);
-    ear.position.set(s * 0.22, 0.25, 0.14);
-    headPivot.add(ear);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), furMat);
+    ear.scale.set(0.85, 1, 0.55);
+    ear.position.set(s * 0.21, 0.25, 0.14);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), innerEarMat);
+    inner.scale.set(0.8, 0.9, 0.4);
+    inner.position.set(s * 0.21, 0.25, 0.175);
+    headPivot.add(ear, inner);
   });
+  headPivot.add(head, snout, nose);
 
   const legs = [
-    addJointedLeg(g, -0.34, 0.72, 0.45, 0.72, 0.16, 0.14, furMat, clawMat),
-    addJointedLeg(g, 0.34, 0.72, 0.45, 0.72, 0.16, 0.14, furMat, clawMat),
-    addJointedLeg(g, -0.34, 0.72, -0.52, 0.72, 0.16, 0.14, furMat, clawMat),
-    addJointedLeg(g, 0.34, 0.72, -0.52, 0.72, 0.16, 0.14, furMat, clawMat)
+    addJointedLeg(g, -0.34, 0.74, 0.44, 0.74, 0.17, 0.11, furMat, clawMat, furMat, false, true),
+    addJointedLeg(g, 0.34, 0.74, 0.44, 0.74, 0.17, 0.11, furMat, clawMat, furMat, false, true),
+    addJointedLeg(g, -0.34, 0.74, -0.5, 0.74, 0.17, 0.11, furMat, clawMat, furMat, true, true),
+    addJointedLeg(g, 0.34, 0.74, -0.5, 0.74, 0.17, 0.11, furMat, clawMat, furMat, true, true)
   ];
 
-  g.add(torso, rump, headPivot);
+  // Add subtle claws on each bear paw
+  legs.forEach((lp) => {
+    for (let c = -1; c <= 1; c++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.06, 5), hornMatOrIvory);
+      claw.rotation.x = Math.PI / 2 + 0.3;
+      claw.position.set(c * 0.042, -0.71, 0.16);
+      lp.add(claw);
+    }
+  });
+
+  g.add(torso, hump, headPivot);
   return { root: g, legs, headPivot, wings: [], tail: null };
 }
+const hornMatOrIvory = new THREE.MeshStandardMaterial({ color: 0xc9bfa8, roughness: 0.5 });
 
 function buildWildebeestMesh() {
   const g = new THREE.Group();
-  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('wildebeestFur'), roughness: 0.88 });
+  const furMat = new THREE.MeshStandardMaterial({ map: getTexture('wildebeestFur'), roughness: 0.86 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x211d1a, roughness: 0.9 });
-  const hornMat = new THREE.MeshStandardMaterial({ color: 0x38322c, roughness: 0.5 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0x3b342d, roughness: 0.46 });
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.95, 8, 12), furMat);
-  torso.rotation.x = Math.PI / 2 - 0.12; // Iconic sloped wildebeest back!
-  torso.position.set(0, 1.06, -0.05);
-  torso.castShadow = true;
+  // Sloped wildebeest torso (taller at shoulders, leaner hips)
+  const torso = makeLatheTorso(
+    [[-0.86, 0.02], [-0.72, 0.32], [-0.3, 0.39], [0.2, 0.44], [0.65, 0.46], [0.85, 0.28], [0.9, 0.02]],
+    furMat, 0.82, 1.06, 16
+  );
+  torso.rotation.x = Math.PI / 2 - 0.12;
+  torso.position.set(0, 1.08, -0.05);
 
-  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.6), darkMat);
-  mane.position.set(0, 1.38, 0.45);
-  mane.rotation.x = 0.55;
+  // Flowing layered dorsal mane tufts (instead of a box)
+  for (let i = 0; i < 6; i++) {
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 7), darkMat);
+    tuft.position.set(0, 1.46 - i * 0.03, 0.65 - i * 0.12);
+    tuft.rotation.x = -0.35;
+    g.add(tuft);
+  }
 
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 1.18, 0.78);
-  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.32, 6, 8), darkMat);
-  head.rotation.x = Math.PI / 2 + 0.55;
-  head.position.set(0, -0.06, 0.25);
-  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 6), darkMat);
+  headPivot.position.set(0, 1.2, 0.78);
+  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.34, 8, 10), darkMat);
+  head.rotation.x = Math.PI / 2 + 0.52;
+  head.scale.set(0.9, 1, 1.05);
+  head.position.set(0, -0.06, 0.24);
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), darkMat);
+  muzzle.scale.set(1.12, 0.85, 1.15);
+  muzzle.position.set(0, -0.22, 0.42);
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.32, 7), darkMat);
   beard.rotation.x = Math.PI;
-  beard.position.set(0, -0.26, 0.18);
-  headPivot.add(head, beard);
+  beard.position.set(0, -0.28, 0.18);
+
+  addAnimalEyes(headPivot, 0.13, 0.04, 0.28, 0.026, 0x2a1b0e);
 
   [-1, 1].forEach((s) => {
-    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.036, 7, 10, Math.PI * 0.82), hornMat);
-    horn.position.set(s * 0.22, 0.14, 0.18);
-    horn.rotation.y = s * Math.PI * 0.35;
-    headPivot.add(horn);
+    const horn = makeCurvedHorn(
+      [[s * 0.1, 0.12, 0.16], [s * 0.28, 0.1, 0.18], [s * 0.36, 0.2, 0.2], [s * 0.24, 0.34, 0.22]],
+      0.044, 0.01, hornMat
+    );
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.14, 4, 6), furMat);
+    ear.rotation.z = -s * 0.95;
+    ear.position.set(s * 0.18, 0.06, 0.12);
+    headPivot.add(horn, ear);
   });
+  headPivot.add(head, muzzle, beard);
 
   const legs = [
-    addJointedLeg(g, -0.26, 0.92, 0.45, 0.92, 0.09, 0.075, furMat, darkMat),
-    addJointedLeg(g, 0.26, 0.92, 0.45, 0.92, 0.09, 0.075, furMat, darkMat),
-    addJointedLeg(g, -0.24, 0.84, -0.58, 0.84, 0.09, 0.075, furMat, darkMat),
-    addJointedLeg(g, 0.24, 0.84, -0.58, 0.84, 0.09, 0.075, furMat, darkMat)
+    addJointedLeg(g, -0.25, 0.96, 0.44, 0.96, 0.095, 0.06, furMat, darkMat, furMat, false),
+    addJointedLeg(g, 0.25, 0.96, 0.44, 0.96, 0.095, 0.06, furMat, darkMat, furMat, false),
+    addJointedLeg(g, -0.23, 0.88, -0.56, 0.88, 0.095, 0.06, furMat, darkMat, furMat, true),
+    addJointedLeg(g, 0.23, 0.88, -0.56, 0.88, 0.095, 0.06, furMat, darkMat, furMat, true)
   ];
 
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.55, 6), darkMat);
-  tail.position.set(0, 1.0, -0.88);
-  tail.rotation.x = -0.3;
+  const tail = makeCurvedTube([[0, 1.0, -0.82], [0, 0.78, -0.94], [0, 0.52, -0.98]], 0.028, 0.015, darkMat);
 
-  g.add(torso, mane, headPivot, tail);
+  g.add(torso, headPivot, tail);
   return { root: g, legs, headPivot, wings: [], tail };
 }
 
 function buildBuffaloMesh() {
   const g = new THREE.Group();
-  const hideMat = new THREE.MeshStandardMaterial({ map: getTexture('buffaloHide'), roughness: 0.82 });
-  const hornMat = new THREE.MeshStandardMaterial({ color: 0x36312d, roughness: 0.45 });
+  const hideMat = new THREE.MeshStandardMaterial({ map: getTexture('buffaloHide'), roughness: 0.8 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0x3b3530, roughness: 0.42 });
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.56, 1.08, 8, 12), hideMat);
-  torso.rotation.x = Math.PI / 2;
-  torso.position.set(0, 1.15, -0.05);
-  torso.castShadow = true;
+  const torso = makeLatheTorso(
+    [[-0.98, 0.02], [-0.82, 0.42], [-0.35, 0.52], [0.25, 0.56], [0.72, 0.54], [0.95, 0.34], [1.0, 0.02]],
+    hideMat, 0.92, 1.05, 16
+  );
+  torso.position.set(0, 1.16, -0.05);
 
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 1.18, 0.88);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), hideMat);
-  head.scale.set(0.95, 0.95, 1.25);
-  head.position.set(0, -0.04, 0.25);
-  const boss = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.22), hornMat);
-  boss.position.set(0, 0.2, 0.24);
-  headPivot.add(head, boss);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), hideMat);
+  head.scale.set(0.95, 0.92, 1.24);
+  head.position.set(0, -0.04, 0.24);
 
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), hornMat);
+  snout.scale.set(1.1, 0.82, 1.05);
+  snout.position.set(0, -0.1, 0.52);
+
+  // Sculpted rounded horn boss (no box!)
   [-1, 1].forEach((s) => {
-    const horn = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 7, 10, Math.PI * 0.88), hornMat);
-    horn.position.set(s * 0.36, 0.16, 0.24);
-    horn.rotation.y = s * Math.PI * 0.45;
-    horn.rotation.x = 0.2;
-    headPivot.add(horn);
+    const bossLobe = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), hornMat);
+    bossLobe.scale.set(1.35, 0.72, 0.92);
+    bossLobe.position.set(s * 0.13, 0.2, 0.22);
+
+    const horn = makeCurvedHorn(
+      [[s * 0.18, 0.2, 0.22], [s * 0.44, 0.12, 0.22], [s * 0.56, 0.24, 0.26], [s * 0.46, 0.44, 0.3]],
+      0.085, 0.015, hornMat
+    );
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.2, 5, 8), hideMat);
+    ear.scale.set(0.5, 1, 1.1);
+    ear.rotation.z = s * 1.15;
+    ear.position.set(s * 0.3, 0.02, 0.14);
+    headPivot.add(bossLobe, horn, ear);
   });
 
+  addAnimalEyes(headPivot, 0.2, 0.02, 0.38, 0.032, 0x24160c);
+  headPivot.add(head, snout);
+
   const legs = [
-    addJointedLeg(g, -0.34, 0.88, 0.5, 0.88, 0.14, 0.11, hideMat, hornMat),
-    addJointedLeg(g, 0.34, 0.88, 0.5, 0.88, 0.14, 0.11, hideMat, hornMat),
-    addJointedLeg(g, -0.34, 0.88, -0.64, 0.88, 0.14, 0.11, hideMat, hornMat),
-    addJointedLeg(g, 0.34, 0.88, -0.64, 0.88, 0.14, 0.11, hideMat, hornMat)
+    addJointedLeg(g, -0.34, 0.9, 0.5, 0.9, 0.15, 0.095, hideMat, hornMat, hideMat, false),
+    addJointedLeg(g, 0.34, 0.9, 0.5, 0.9, 0.15, 0.095, hideMat, hornMat, hideMat, false),
+    addJointedLeg(g, -0.34, 0.9, -0.62, 0.9, 0.15, 0.095, hideMat, hornMat, hideMat, true),
+    addJointedLeg(g, 0.34, 0.9, -0.62, 0.9, 0.15, 0.095, hideMat, hornMat, hideMat, true)
   ];
 
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.62, 6), hideMat);
-  tail.position.set(0, 1.18, -1.04);
-  tail.rotation.x = -0.3;
+  const tail = makeCurvedTube([[0, 1.18, -0.96], [0, 0.9, -1.08], [0, 0.62, -1.1]], 0.032, 0.018, hideMat);
 
   g.add(torso, headPivot, tail);
   return { root: g, legs, headPivot, wings: [], tail };
@@ -379,59 +629,192 @@ function buildBuffaloMesh() {
 
 function buildBigCatMesh(isTiger) {
   const g = new THREE.Group();
-  const coatMat = new THREE.MeshStandardMaterial({
+  const bodyCoatMat = new THREE.MeshStandardMaterial({
     map: getTexture(isTiger ? 'tigerStripes' : 'lionFur'),
     roughness: 0.78
   });
-  const bellyMat = new THREE.MeshStandardMaterial({ color: isTiger ? 0xf5efe6 : 0xebd6af, roughness: 0.82 });
-  const maneMat = new THREE.MeshStandardMaterial({ color: 0x693e16, roughness: 0.92 });
-  const noseMat = new THREE.MeshStandardMaterial({ color: 0x261d1a, roughness: 0.5 });
+  const solidCoatMat = new THREE.MeshStandardMaterial({
+    map: getTexture(isTiger ? 'tigerFur' : 'lionFur'),
+    roughness: 0.78
+  });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: isTiger ? 0xf7f2eb : 0xebd6af, roughness: 0.82 });
+  const maneBaseMat = new THREE.MeshStandardMaterial({ color: 0x3f220b, roughness: 0.94 });
+  const maneRuffMat = new THREE.MeshStandardMaterial({ color: 0x6b3d17, roughness: 0.92 });
+  const maneDarkMat = new THREE.MeshStandardMaterial({ color: 0x261306, roughness: 0.95 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x181310, roughness: 0.88 });
+  const noseMat = new THREE.MeshStandardMaterial({ color: isTiger ? 0xc46b64 : 0x2a1d19, roughness: 0.45 });
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.92, 8, 12), coatMat);
-  torso.rotation.x = Math.PI / 2;
-  torso.position.set(0, 0.82, -0.05);
-  torso.castShadow = true;
+  // Sleek muscular feline torso (deep ribcage, tucked waist, muscular hips)
+  const torso = makeLatheTorso(
+    [[-0.86, 0.02], [-0.76, 0.24], [-0.58, 0.31], [-0.25, 0.3], [0.2, 0.34], [0.58, 0.37], [0.76, 0.26], [0.85, 0.02]],
+    bodyCoatMat, 0.86, 1.04, 16
+  );
+  torso.position.set(0, 0.84, -0.05);
 
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), bellyMat);
-  chest.position.set(0, 0.72, 0.42);
+  // Muscular neck connecting chest to head seamlessly
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.34, 12), solidCoatMat);
+  neck.rotation.x = Math.PI / 2 - 0.35;
+  neck.position.set(0, 0.89, 0.62);
+  neck.castShadow = true;
+  g.add(neck);
+
+  // Muscular shoulder & haunch masses
+  [-1, 1].forEach((s) => {
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), solidCoatMat);
+    shoulder.scale.set(0.7, 1.12, 1.1);
+    shoulder.position.set(s * 0.14, 0.84, 0.42);
+    const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 8), solidCoatMat);
+    haunch.scale.set(0.7, 1.08, 1.15);
+    haunch.position.set(s * 0.14, 0.83, -0.46);
+    g.add(shoulder, haunch);
+  });
+
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.29, 12, 10), isTiger ? bellyMat : maneBaseMat);
+  chest.scale.set(0.88, 1.02, 1.0);
+  chest.position.set(0, 0.74, 0.41);
 
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.94, 0.72);
+
   if (!isTiger) {
-    const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 1), maneMat);
-    mane.scale.set(0.95, 1.08, 0.85);
-    mane.position.set(0, 0.02, 0.06);
-    mane.castShadow = true;
-    headPivot.add(mane);
+    // Swept-back, layered realistic Lion mane (collar + chest bib + face ruff + dorsal crest)
+    const neckManePts = [
+      [-0.28, 0.05], [-0.15, 0.38], [0.02, 0.4], [0.16, 0.34], [0.24, 0.22]
+    ].map(([z, r]) => new THREE.Vector2(r, z));
+    const neckMane = new THREE.Mesh(new THREE.LatheGeometry(neckManePts, 14), maneBaseMat);
+    neckMane.rotation.x = Math.PI / 2 - 0.18;
+    neckMane.scale.set(0.88, 1, 1.06);
+    neckMane.position.set(0, 0.0, -0.02);
+    neckMane.castShadow = true;
+    headPivot.add(neckMane);
+
+    // Swept-back shaggy locks around face & shoulders (angled backward along -Z, not radial spikes)
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2;
+      const isTopOrBottom = Math.abs(Math.sin(ang)) > 0.65;
+      const lock = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.085, 0.22, 5, 8),
+        i % 3 === 0 ? maneDarkMat : isTopOrBottom ? maneBaseMat : maneRuffMat
+      );
+      lock.position.set(Math.cos(ang) * 0.24, Math.sin(ang) * 0.27 + 0.01, 0.02);
+      lock.rotation.x = Math.PI / 2 - Math.sin(ang) * 0.28;
+      lock.rotation.y = Math.cos(ang) * 0.32;
+      lock.castShadow = true;
+      headPivot.add(lock);
+    }
+
+    // Dark dorsal mane crest sweeping over the shoulders
+    const crest = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.34, 6, 8), maneDarkMat);
+    crest.rotation.x = Math.PI / 2 + 0.28;
+    crest.position.set(0, 0.22, -0.18);
+    headPivot.add(crest);
+  } else {
+    // White tiger cheek ruffs
+    [-1, 1].forEach((s) => {
+      const ruff = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), bellyMat);
+      ruff.scale.set(0.95, 0.72, 1.05);
+      ruff.position.set(s * 0.18, -0.045, 0.23);
+      headPivot.add(ruff);
+    });
   }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), coatMat);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), solidCoatMat);
+  head.scale.set(1.06, 0.94, 1.04);
   head.position.set(0, 0.02, 0.22);
   head.castShadow = true;
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.2), bellyMat);
-  snout.position.set(0, -0.05, 0.42);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), noseMat);
-  nose.position.set(0, -0.01, 0.52);
-  headPivot.add(head, snout, nose);
+
+  // Sculpted feline muzzle & chin
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), bellyMat);
+  snout.scale.set(1.1, 0.78, 1.25);
+  snout.position.set(0, -0.055, 0.41);
+
+  const chin = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), bellyMat);
+  chin.scale.set(1.0, 0.65, 1.0);
+  chin.position.set(0, -0.125, 0.39);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 6), noseMat);
+  nose.scale.set(1.18, 0.78, 0.8);
+  nose.position.set(0, -0.015, 0.545);
+
+  addAnimalEyes(headPivot, 0.115, 0.075, 0.43, 0.031, 0x2b1808);
+
+  if (isTiger) {
+    // Sculpted tiger forehead & cheek stripes sitting cleanly on head surface
+    for (let f = 0; f < 3; f++) {
+      const fStripe = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.11, 4, 6), stripeMat);
+      fStripe.rotation.z = Math.PI / 2;
+      fStripe.position.set(0, 0.165 + f * 0.034, 0.405 - f * 0.042);
+      headPivot.add(fStripe);
+    }
+    [-1, 1].forEach((s) => {
+      for (let c = 0; c < 2; c++) {
+        const cStripe = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.09, 4, 6), stripeMat);
+        cStripe.rotation.z = s * 0.52;
+        cStripe.rotation.y = s * 0.35;
+        cStripe.position.set(s * 0.215, 0.025 - c * 0.045, 0.34 - c * 0.03);
+        headPivot.add(cStripe);
+      }
+    });
+  }
 
   [-1, 1].forEach((s) => {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), coatMat);
-    ear.position.set(s * 0.18, 0.2, 0.18);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), isTiger ? stripeMat : solidCoatMat);
+    ear.scale.set(0.9, 1, 0.52);
+    ear.position.set(s * 0.175, 0.205, 0.16);
+    if (isTiger) {
+      // Iconic white spot on back of tiger ear
+      const spot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 5), bellyMat);
+      spot.scale.set(0.9, 0.9, 0.4);
+      spot.position.set(s * 0.175, 0.21, 0.13);
+      headPivot.add(spot);
+    }
     headPivot.add(ear);
   });
+  headPivot.add(head, snout, chin, nose);
 
   const legs = [
-    addJointedLeg(g, -0.24, 0.72, 0.42, 0.72, 0.12, 0.1, coatMat, bellyMat),
-    addJointedLeg(g, 0.24, 0.72, 0.42, 0.72, 0.12, 0.1, coatMat, bellyMat),
-    addJointedLeg(g, -0.24, 0.72, -0.52, 0.72, 0.12, 0.1, coatMat, bellyMat),
-    addJointedLeg(g, 0.24, 0.72, -0.52, 0.72, 0.12, 0.1, coatMat, bellyMat)
+    addJointedLeg(g, -0.24, 0.74, 0.42, 0.74, 0.135, 0.078, solidCoatMat, bellyMat, solidCoatMat, false, true),
+    addJointedLeg(g, 0.24, 0.74, 0.42, 0.74, 0.135, 0.078, solidCoatMat, bellyMat, solidCoatMat, false, true),
+    addJointedLeg(g, -0.24, 0.74, -0.5, 0.74, 0.135, 0.078, solidCoatMat, bellyMat, solidCoatMat, true, true),
+    addJointedLeg(g, 0.24, 0.74, -0.5, 0.74, 0.135, 0.078, solidCoatMat, bellyMat, solidCoatMat, true, true)
   ];
 
+  if (isTiger) {
+    // Subtle dark outer bands on upper tiger legs
+    legs.forEach((lp, idx) => {
+      const s = idx % 2 === 0 ? -1 : 1;
+      for (let b = 0; b < 3; b++) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.092 - b * 0.01, 0.01, 5, 10, Math.PI * 0.8), stripeMat);
+        band.rotation.x = Math.PI / 2;
+        band.rotation.z = s === 1 ? -Math.PI * 0.4 : Math.PI * 0.6;
+        band.position.set(0, -0.1 - b * 0.09, 0);
+        lp.add(band);
+      }
+    });
+  }
+
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0.85, -0.72);
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.85, 7), coatMat);
-  tail.rotation.x = -0.8;
-  tail.position.set(0, -0.18, -0.34);
-  tailPivot.add(tail);
+  tailPivot.position.set(0, 0.85, -0.74);
+  const tailCurve = makeCurvedTube([[0, 0, 0], [0, -0.22, -0.32], [0, -0.3, -0.68], [0, -0.18, -0.86]], 0.036, 0.024, solidCoatMat);
+  tailPivot.add(tailCurve);
+  if (isTiger) {
+    // Dark tail rings + black tip
+    [
+      [0, -0.14, -0.2], [0, -0.24, -0.36], [0, -0.29, -0.52], [0, -0.27, -0.68], [0, -0.21, -0.8]
+    ].forEach(([tx, ty, tz]) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.01, 6, 10), stripeMat);
+      ring.position.set(tx, ty, tz);
+      tailPivot.add(ring);
+    });
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), stripeMat);
+    tip.position.set(0, -0.18, -0.86);
+    tailPivot.add(tip);
+  } else {
+    const tipTuft = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), maneDarkMat);
+    tipTuft.scale.set(0.85, 0.85, 1.4);
+    tipTuft.position.set(0, -0.18, -0.88);
+    tailPivot.add(tipTuft);
+  }
 
   g.add(torso, chest, headPivot, tailPivot);
   return { root: g, legs, headPivot, wings: [], tail: tailPivot };
@@ -439,91 +822,112 @@ function buildBigCatMesh(isTiger) {
 
 function buildCrocMesh() {
   const g = new THREE.Group();
-  const scaleMat = new THREE.MeshStandardMaterial({ map: getTexture('crocScales'), roughness: 0.65 });
-  const bellyMat = new THREE.MeshStandardMaterial({ color: 0x8ea362, roughness: 0.75 });
-  const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x253b18, roughness: 0.75 });
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf7f5eb, roughness: 0.35 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xf0d22b, roughness: 0.25 });
+  const scaleMat = new THREE.MeshStandardMaterial({ map: getTexture('crocScales'), roughness: 0.62 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0x9aa672, roughness: 0.72 });
+  const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x233018, roughness: 0.75 });
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf7f5eb, roughness: 0.32 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xe8c72a, roughness: 0.2 });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 1.35, 8, 12), scaleMat);
-  body.rotation.x = Math.PI / 2;
-  body.scale.set(1.15, 1, 0.62);
-  body.position.set(0, 0.28, 0);
-  body.castShadow = true;
+  // Sculpted low-slung tapered crocodilian body
+  const body = makeLatheTorso(
+    [[-0.95, 0.02], [-0.75, 0.28], [-0.25, 0.36], [0.25, 0.38], [0.68, 0.32], [0.9, 0.2], [0.95, 0.02]],
+    scaleMat, 1.24, 0.56, 16
+  );
+  body.position.set(0, 0.24, 0);
 
-  const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 1.25, 6, 10), bellyMat);
-  belly.rotation.x = Math.PI / 2;
-  belly.scale.set(1.05, 1, 0.4);
+  const belly = makeLatheTorso(
+    [[-0.85, 0.02], [-0.6, 0.24], [0, 0.32], [0.6, 0.26], [0.82, 0.02]],
+    bellyMat, 1.12, 0.38, 12
+  );
   belly.position.set(0, 0.14, 0);
 
-  // Twin armored dorsal scale rows
-  for (let i = 0; i < 7; i++) {
+  // Twin armored dorsal osteoderm scute rows
+  for (let i = 0; i < 8; i++) {
     [-0.12, 0.12].forEach((rx) => {
-      const scute = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.13, 5), ridgeMat);
-      scute.position.set(rx, 0.48, 0.65 - i * 0.24);
+      const scute = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.1, 5), ridgeMat);
+      scute.scale.set(0.8, 1, 1.35);
+      scute.position.set(rx, 0.4, 0.68 - i * 0.21);
       g.add(scute);
     });
   }
 
   // Sculpted Skull + Tapered Toothed Jaws
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.28, 0.9);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), scaleMat);
-  skull.scale.set(1.05, 0.6, 1.15);
-  skull.position.set(0, 0.04, 0.2);
-  const upperJaw = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.19, 0.85, 8), scaleMat);
-  upperJaw.rotation.x = Math.PI / 2;
-  upperJaw.scale.set(1.15, 1, 0.45);
-  upperJaw.position.set(0, 0.02, 0.78);
-  upperJaw.castShadow = true;
-  const lowerJaw = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.17, 0.82, 8), bellyMat);
-  lowerJaw.rotation.x = Math.PI / 2;
-  lowerJaw.scale.set(1.1, 1, 0.35);
-  lowerJaw.position.set(0, -0.07, 0.76);
+  headPivot.position.set(0, 0.24, 0.88);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), scaleMat);
+  skull.scale.set(1.1, 0.52, 1.15);
+  skull.position.set(0, 0.03, 0.18);
 
-  for (let i = 0; i < 5; i++) {
+  const upperJaw = makeLatheTorso(
+    [[0.0, 0.21], [0.35, 0.15], [0.68, 0.11], [0.85, 0.075], [0.92, 0.02]],
+    scaleMat, 1.1, 0.42, 12
+  );
+  upperJaw.position.set(0, 0.02, 0.24);
+
+  const lowerJaw = makeLatheTorso(
+    [[0.0, 0.19], [0.35, 0.14], [0.68, 0.1], [0.84, 0.065], [0.9, 0.02]],
+    bellyMat, 1.05, 0.32, 12
+  );
+  lowerJaw.position.set(0, -0.055, 0.24);
+
+  for (let i = 0; i < 6; i++) {
     [-1, 1].forEach((s) => {
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.06, 5), toothMat);
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.055, 5), toothMat);
       tooth.rotation.x = Math.PI;
-      tooth.position.set(s * (0.14 - i * 0.015), -0.04, 0.45 + i * 0.14);
+      tooth.position.set(s * (0.14 - i * 0.013), -0.03, 0.42 + i * 0.12);
       headPivot.add(tooth);
     });
   }
   [-1, 1].forEach((s) => {
-    const ridge = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), scaleMat);
-    ridge.position.set(s * 0.16, 0.15, 0.28);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), eyeMat);
-    eye.position.set(s * 0.17, 0.16, 0.3);
-    headPivot.add(ridge, eye);
+    const ridge = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), scaleMat);
+    ridge.position.set(s * 0.14, 0.12, 0.24);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), eyeMat);
+    eye.position.set(s * 0.15, 0.13, 0.26);
+    const slit = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), pupilMat);
+    slit.scale.set(0.35, 1.0, 0.6);
+    slit.position.set(s * 0.16, 0.13, 0.295);
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), ridgeMat);
+    nostril.position.set(s * 0.045, 0.07, 1.04);
+    headPivot.add(ridge, eye, slit, nostril);
   });
   headPivot.add(skull, upperJaw, lowerJaw);
 
-  // Tapered Segmented Tail
+  // Tapered Segmented Tail with Dorsal Crest
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0.24, -0.88);
-  const tail1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.9, 8), scaleMat);
-  tail1.rotation.x = Math.PI / 2;
-  tail1.scale.set(1, 1, 0.65);
-  tail1.position.set(0, 0, -0.45);
-  const tail2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 1.1, 8), ridgeMat);
-  tail2.rotation.x = -Math.PI / 2;
-  tail2.position.set(0, -0.02, -1.35);
-  tailPivot.add(tail1, tail2);
+  tailPivot.position.set(0, 0.22, -0.84);
+  const tailBody = makeLatheTorso(
+    [[-1.8, 0.01], [-1.3, 0.08], [-0.7, 0.16], [0.0, 0.26]],
+    scaleMat, 1.0, 0.68, 12
+  );
+  for (let i = 0; i < 6; i++) {
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.13, 5), ridgeMat);
+    fin.scale.set(0.45, 1, 1.5);
+    fin.position.set(0, 0.15 - i * 0.015, -0.2 - i * 0.24);
+    tailPivot.add(fin);
+  }
+  tailPivot.add(tailBody);
 
-  // Splayed Muscular Limbs
+  // Splayed 2-Segment Crocodile Limbs
   const legs = [];
   [
-    [-0.4, 0.22, 0.56],
-    [0.4, 0.22, 0.56],
-    [-0.4, 0.22, -0.54],
-    [0.4, 0.22, -0.54]
+    [-0.36, 0.2, 0.54],
+    [0.36, 0.2, 0.54],
+    [-0.36, 0.2, -0.52],
+    [0.36, 0.2, -0.52]
   ].forEach(([lx, ly, lz]) => {
+    const s = Math.sign(lx);
     const lp = new THREE.Group();
     lp.position.set(lx, ly, lz);
-    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.22, 5, 7), scaleMat);
-    limb.rotation.z = Math.sign(lx) * 0.9;
-    limb.position.set(Math.sign(lx) * 0.14, -0.06, 0);
-    lp.add(limb);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.16, 6, 8), scaleMat);
+    upper.rotation.z = s * 1.15;
+    upper.position.set(s * 0.12, -0.02, 0);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.062, 0.16, 8), scaleMat);
+    fore.position.set(s * 0.23, -0.1, 0.03);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), ridgeMat);
+    foot.scale.set(1.25, 0.35, 1.45);
+    foot.position.set(s * 0.24, -0.17, 0.06);
+    lp.add(upper, fore, foot);
     g.add(lp);
     legs.push(lp);
   });
@@ -538,75 +942,91 @@ function buildBirdMesh(isGoose) {
 
   const bodyMat = new THREE.MeshStandardMaterial({
     map: getTexture(isGoose ? 'gooseFeathers' : 'duckFeathers'),
-    roughness: 0.78
+    roughness: 0.76
   });
   const wingMat = new THREE.MeshStandardMaterial({
-    color: isGoose ? 0x524030 : 0x47382b,
+    color: isGoose ? 0x4f3e2e : 0x47382b,
     roughness: 0.8
   });
   const headMat = new THREE.MeshStandardMaterial({
     color: isGoose ? 0x1b1b1d : 0x15683b,
-    roughness: 0.55
+    roughness: 0.52
   });
   const billMat = new THREE.MeshStandardMaterial({
     color: isGoose ? 0x1e1e1e : 0xf0aa24,
-    roughness: 0.45
+    roughness: 0.42
   });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 12, 10), bodyMat);
-  body.scale.set(0.84, 0.72, 1.52);
-  body.castShadow = true;
-
-  const tailFeather = new THREE.Mesh(new THREE.ConeGeometry(0.11 * s, 0.28 * s, 7), wingMat);
-  tailFeather.rotation.x = -Math.PI / 2 - 0.15;
-  tailFeather.position.set(0, 0.04 * s, -0.36 * s);
-
-  const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.052 * s, 0.08 * s, (isGoose ? 0.44 : 0.21) * s, 8),
-    headMat
+  // Teardrop feathered bird body
+  const body = makeLatheTorso(
+    [[-0.36 * s, 0.01], [-0.26 * s, 0.11 * s], [-0.08 * s, 0.2 * s], [0.12 * s, 0.22 * s], [0.28 * s, 0.14 * s], [0.34 * s, 0.01]],
+    bodyMat, 0.86, 0.78, 14
   );
-  neck.position.set(0, (isGoose ? 0.22 : 0.15) * s, 0.28 * s);
-  neck.rotation.x = 0.55;
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.105 * s, 10, 8), headMat);
-  head.scale.set(0.95, 0.95, 1.15);
-  head.position.set(0, (isGoose ? 0.39 : 0.24) * s, 0.41 * s);
+  // Fanned tail feathers
+  const tailFeather = new THREE.Mesh(new THREE.ConeGeometry(0.11 * s, 0.26 * s, 7), wingMat);
+  tailFeather.scale.set(1.25, 1, 0.35);
+  tailFeather.rotation.x = -Math.PI / 2 - 0.16;
+  tailFeather.position.set(0, 0.04 * s, -0.34 * s);
+
+  // Curved S-neck
+  const neck = makeCurvedTube(
+    [[0, 0.05 * s, 0.22 * s], [0, (isGoose ? 0.22 : 0.14) * s, 0.3 * s], [0, (isGoose ? 0.38 : 0.22) * s, 0.38 * s]],
+    0.072 * s, 0.048 * s, headMat
+  );
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.098 * s, 12, 10), headMat);
+  head.scale.set(0.92, 0.92, 1.18);
+  head.position.set(0, (isGoose ? 0.41 : 0.24) * s, 0.41 * s);
+
+  addAnimalEyes(g, 0.072 * s, (isGoose ? 0.43 : 0.26) * s, 0.44 * s, 0.018 * s, 0x14100c);
 
   if (isGoose) {
     const cheek = new THREE.Mesh(
-      new THREE.SphereGeometry(0.095 * s, 8, 6),
+      new THREE.SphereGeometry(0.088 * s, 10, 8),
       new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.8 })
     );
-    cheek.scale.set(1.12, 0.65, 0.72);
-    cheek.position.set(0, 0.35 * s, 0.39 * s);
+    cheek.scale.set(1.12, 0.62, 0.72);
+    cheek.position.set(0, 0.37 * s, 0.39 * s);
     g.add(cheek);
   } else {
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.068 * s, 0.015 * s, 6, 10),
+      new THREE.TorusGeometry(0.062 * s, 0.014 * s, 6, 12),
       new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.8 })
     );
-    ring.rotation.x = Math.PI / 2 + 0.4;
-    ring.position.set(0, 0.14 * s, 0.27 * s);
+    ring.rotation.x = Math.PI / 2 + 0.35;
+    ring.position.set(0, 0.14 * s, 0.29 * s);
     g.add(ring);
   }
 
-  const bill = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * s, 0.048 * s, 0.15 * s, 8), billMat);
+  const bill = new THREE.Mesh(new THREE.CylinderGeometry(0.022 * s, 0.046 * s, 0.15 * s, 10), billMat);
   bill.rotation.x = Math.PI / 2;
-  bill.scale.set(1.1, 1, 0.52);
-  bill.position.set(0, (isGoose ? 0.37 : 0.22) * s, 0.54 * s);
+  bill.scale.set(1.15, 1, 0.48);
+  bill.position.set(0, (isGoose ? 0.39 : 0.22) * s, 0.54 * s);
 
-  // Two-Segment Feathered Wings
+  // Swept-back ExtrudeGeometry Feathered Wings (no flat boxes!)
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0.1 * s);
+  wingShape.bezierCurveTo(0.22 * s, 0.13 * s, 0.42 * s, 0.06 * s, 0.62 * s, -0.14 * s);
+  wingShape.bezierCurveTo(0.42 * s, -0.16 * s, 0.2 * s, -0.14 * s, 0, -0.12 * s);
+  wingShape.closePath();
+  const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
+    depth: 0.022 * s,
+    bevelEnabled: true,
+    bevelThickness: 0.008 * s,
+    bevelSize: 0.008 * s,
+    bevelSegments: 2
+  });
+
   const wings = [];
   [-1, 1].forEach((side) => {
     const wp = new THREE.Group();
-    wp.position.set(side * 0.14 * s, 0.08 * s, 0.04 * s);
-    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.36 * s, 0.035 * s, 0.25 * s), bodyMat);
-    inner.position.set(side * 0.18 * s, 0, -0.02 * s);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13 * s, 0.34 * s, 6), wingMat);
-    tip.rotation.z = -side * Math.PI / 2;
-    tip.scale.set(0.25, 1, 0.85);
-    tip.position.set(side * 0.48 * s, 0, -0.05 * s);
-    wp.add(inner, tip);
+    wp.position.set(side * 0.12 * s, 0.07 * s, 0.03 * s);
+    const wingMesh = new THREE.Mesh(wingGeo, side === 1 ? bodyMat : wingMat);
+    wingMesh.rotation.x = -Math.PI / 2;
+    wingMesh.scale.set(side, 1, 1);
+    wingMesh.castShadow = true;
+    wp.add(wingMesh);
     g.add(wp);
     wings.push(wp);
   });
@@ -640,6 +1060,18 @@ const MAP_SPAWNS = {
   ]
 };
 
+export function buildAnimalMesh(species) {
+  if (species === 'bison') return buildBisonMesh();
+  if (species === 'moose') return buildMooseMesh();
+  if (species === 'bear') return buildBearMesh();
+  if (species === 'wildebeest') return buildWildebeestMesh();
+  if (species === 'buffalo') return buildBuffaloMesh();
+  if (species === 'lion') return buildBigCatMesh(false);
+  if (species === 'tiger') return buildBigCatMesh(true);
+  if (species === 'croc') return buildCrocMesh();
+  return buildBirdMesh(species === 'goose');
+}
+
 export function createAnimalManager(worldRoot, mapId = 'valley') {
   const animals = [];
   const tracks = [];
@@ -661,16 +1093,7 @@ export function createAnimalManager(worldRoot, mapId = 'valley') {
 
   function spawnAnimal(species, idx) {
     const info = SPECIES_INFO[species];
-    let built;
-    if (species === 'bison') built = buildBisonMesh();
-    else if (species === 'moose') built = buildMooseMesh();
-    else if (species === 'bear') built = buildBearMesh();
-    else if (species === 'wildebeest') built = buildWildebeestMesh();
-    else if (species === 'buffalo') built = buildBuffaloMesh();
-    else if (species === 'lion') built = buildBigCatMesh(false);
-    else if (species === 'tiger') built = buildBigCatMesh(true);
-    else if (species === 'croc') built = buildCrocMesh();
-    else built = buildBirdMesh(species === 'goose');
+    const built = buildAnimalMesh(species);
 
     built.root.traverse((obj) => {
       if (obj.isMesh) obj.userData.origMat = obj.material;

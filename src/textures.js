@@ -158,70 +158,165 @@ export function getTexture(key) {
     }, 2, 1, true);
   } else if (key === 'crocScales') {
     tex = makeCanvas(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#365227';
+      const rand = makeRng(81911);
+      ctx.fillStyle = '#334224';
       ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 16) {
-        for (let x = 0; x < w; x += 16) {
-          ctx.fillStyle = (x + y) % 32 === 0 ? '#273c1b' : '#4a6b34';
-          ctx.fillRect(x + 2, y + 2, 12, 12);
-          ctx.fillStyle = 'rgba(165,190,110,0.22)';
-          ctx.fillRect(x + 4, y + 4, 4, 4);
+      // Organic mottled swamp-olive skin
+      for (let i = 0; i < 120; i++) {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(34,46,22,0.45)' : i % 3 === 1 ? 'rgba(78,94,48,0.35)' : 'rgba(56,64,36,0.4)';
+        ctx.beginPath();
+        ctx.ellipse(rand() * w, rand() * h, 10 + rand() * 18, 8 + rand() * 14, rand() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Osteoderm scale plates with rounded edges & subtle highlights
+      for (let y = 0; y < h; y += 20) {
+        const rowShift = ((y / 20) % 2) * 10;
+        for (let x = -10; x < w + 10; x += 22) {
+          const sx = x + rowShift + (rand() - 0.5) * 3;
+          const sy = y + (rand() - 0.5) * 2;
+          ctx.fillStyle = rand() > 0.45 ? '#2a381c' : '#3d4f29';
+          ctx.beginPath();
+          ctx.ellipse(sx + 9, sy + 9, 8.5, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(130,148,88,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(sx + 8, sy + 7, 4.5, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     }, 2, 2, true);
   } else if (key === 'bisonFur' || key === 'mooseFur' || key === 'bearFur' || key === 'dogFur' || key === 'wildebeestFur' || key === 'buffaloHide' || key === 'lionFur') {
     const pal = {
-      bisonFur: ['#4d2e18', '#331d0e', '#694225'],
-      mooseFur: ['#3b281a', '#26180f', '#523a28'],
-      bearFur: ['#1f1c1c', '#121010', '#312c2b'],
-      dogFur: ['#d6953e', '#c78732', '#e8b964'],
-      wildebeestFur: ['#594b3e', '#3d332a', '#706050'],
-      buffaloHide: ['#242224', '#161416', '#383436'],
-      lionFur: ['#cfa055', '#b5843b', '#e3ba71']
+      bisonFur: ['#59361d', '#3b2110', '#784c2b'],
+      mooseFur: ['#453020', '#2b1c12', '#614632'],
+      bearFur: ['#282424', '#181515', '#3d3735'],
+      dogFur: ['#d99941', '#c4832d', '#ecc06e'],
+      wildebeestFur: ['#635547', '#42372e', '#7d6c5b'],
+      buffaloHide: ['#2c292b', '#1c191b', '#423d40'],
+      lionFur: ['#d4a65a', '#ba893e', '#e8c178']
     }[key];
     tex = makeCanvas(256, 256, (ctx, w, h) => {
       const rand = makeRng(67891);
       ctx.fillStyle = pal[0];
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 900; i++) {
+      // Soft undercoat blotches
+      for (let i = 0; i < 60; i++) {
         ctx.fillStyle = i % 2 === 0 ? pal[1] : pal[2];
-        ctx.fillRect(rand() * w, rand() * h, key === 'wildebeestFur' ? 3 : 2, key === 'wildebeestFur' ? 14 : 9);
+        ctx.globalAlpha = 0.22;
+        ctx.beginPath();
+        ctx.ellipse(rand() * w, rand() * h, 14 + rand() * 20, 10 + rand() * 16, rand() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
       }
+      ctx.globalAlpha = 0.75;
+      for (let i = 0; i < 1400; i++) {
+        ctx.fillStyle = i % 2 === 0 ? pal[1] : pal[2];
+        ctx.fillRect(rand() * w, rand() * h, key === 'wildebeestFur' ? 3 : 2, key === 'wildebeestFur' ? 16 : 10);
+      }
+      // Subtle brindled vertical stripes on wildebeest
+      if (key === 'wildebeestFur') {
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#241e19';
+        for (let x = 10; x < w; x += 26) {
+          ctx.fillRect(x + (rand() - 0.5) * 4, 0, 5 + rand() * 4, h);
+        }
+      }
+      ctx.globalAlpha = 1;
     }, 2, 2, true);
   } else if (key === 'tigerStripes') {
     tex = makeCanvas(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#e37b22';
+      const rand = makeRng(99173);
+      // Horizontal gradient: belly (x=0, w) -> orange flanks -> rich burnt-orange spine (x=w/2)
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0.0, '#f4ece1');
+      grad.addColorStop(0.14, '#f0d8ba');
+      grad.addColorStop(0.24, '#e5832c');
+      grad.addColorStop(0.5, '#cc5d12');
+      grad.addColorStop(0.76, '#e5832c');
+      grad.addColorStop(0.86, '#f0d8ba');
+      grad.addColorStop(1.0, '#f4ece1');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#f29b38';
-      for (let i = 0; i < 180; i++) {
-        ctx.fillRect((i * 37) % w, (i * 59) % h, 10, 4);
+
+      // Fine directional fur grain
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,210,150,0.22)' : 'rgba(120,45,8,0.18)';
+        ctx.fillRect(rand() * w, rand() * h, 2, 9);
       }
-      ctx.fillStyle = '#181412';
-      for (let x = 8; x < w; x += 26) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.quadraticCurveTo(x + 9, 64, x - 3, 128);
-        ctx.quadraticCurveTo(x + 7, 192, x + 2, 256);
-        ctx.lineTo(x + 11, 256);
-        ctx.quadraticCurveTo(x + 15, 192, x + 5, 128);
-        ctx.quadraticCurveTo(x + 17, 64, x + 9, 0);
-        ctx.closePath();
-        ctx.fill();
+
+      // Irregular, broken, tapered vertical stripes radiating from spine (x=w/2) toward flanks
+      ctx.fillStyle = '#181310';
+      let y = 16;
+      while (y < h - 14) {
+        const step = 14 + rand() * 14;
+        [-1, 1].forEach((side) => {
+          if (rand() < 0.12) return; // occasional asymmetry
+          const startX = w * 0.5 + (rand() - 0.5) * 14;
+          const reach = (0.22 + rand() * 0.14) * w;
+          const endX = startX + side * reach;
+          const thickness = 3.5 + rand() * 4.5;
+          const bend = (rand() - 0.5) * 14;
+
+          ctx.beginPath();
+          ctx.moveTo(startX, y - thickness * 0.5);
+          ctx.quadraticCurveTo(startX + side * reach * 0.55, y + bend, endX, y + bend * 0.6);
+          ctx.quadraticCurveTo(startX + side * reach * 0.55, y + bend + thickness * 0.7, startX, y + thickness * 0.5);
+          ctx.closePath();
+          ctx.fill();
+
+          // Occasional forked secondary stripe
+          if (rand() > 0.55) {
+            const fStart = startX + side * reach * 0.35;
+            const fEnd = startX + side * (reach + 16);
+            ctx.beginPath();
+            ctx.moveTo(fStart, y + bend * 0.4);
+            ctx.quadraticCurveTo((fStart + fEnd) * 0.5, y + bend + 8, fEnd, y + bend + 11);
+            ctx.quadraticCurveTo((fStart + fEnd) * 0.5, y + bend + 11, fStart, y + bend * 0.4 + 3);
+            ctx.closePath();
+            ctx.fill();
+          }
+        });
+        y += step;
       }
-    }, 2, 1, true);
+    }, 1, 1, true);
+  } else if (key === 'tigerFur') {
+    tex = makeCanvas(128, 128, (ctx, w, h) => {
+      const rand = makeRng(99181);
+      ctx.fillStyle = '#dc721e';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 650; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,195,120,0.28)' : 'rgba(135,52,10,0.24)';
+        ctx.fillRect(rand() * w, rand() * h, 2, 7);
+      }
+    }, 1, 1, true);
+  } else if (key === 'antlerBone') {
+    tex = makeCanvas(128, 128, (ctx, w, h) => {
+      const rand = makeRng(44119);
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, '#9c8665');
+      grad.addColorStop(0.55, '#cbb996');
+      grad.addColorStop(1, '#e6dcc5');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 240; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(90,72,48,0.18)' : 'rgba(255,248,230,0.16)';
+        ctx.fillRect(rand() * w, rand() * h, 14 + rand() * 20, 2);
+      }
+    }, 1, 1, true);
   } else if (key === 'duckFeathers' || key === 'gooseFeathers') {
     const isGoose = key === 'gooseFeathers';
     tex = makeCanvas(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = isGoose ? '#7a6550' : '#6c5643';
+      const rand = makeRng(isGoose ? 51203 : 51209);
+      ctx.fillStyle = isGoose ? '#7a6652' : '#735b46';
       ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 14) {
         for (let x = 0; x < w; x += 18) {
-          ctx.fillStyle = isGoose ? '#5d4a39' : '#4f3e2e';
+          const cx = x + ((y / 14) % 2) * 9;
+          ctx.fillStyle = isGoose ? (rand() > 0.5 ? '#5e4c3b' : '#6b5744') : (rand() > 0.5 ? '#544232' : '#634f3d');
           ctx.beginPath();
-          ctx.arc(x + ((y / 14) % 2) * 9, y, 8, 0, Math.PI);
+          ctx.arc(cx, y, 8.5, 0, Math.PI);
           ctx.fill();
-          ctx.strokeStyle = isGoose ? '#b09d88' : '#8e7762';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = isGoose ? 'rgba(195,180,162,0.55)' : 'rgba(165,142,118,0.55)';
+          ctx.lineWidth = 1.2;
           ctx.stroke();
         }
       }

@@ -139,7 +139,7 @@ export function buildWeaponMesh(weaponKey, loadoutForWeapon) {
   const barrelLen = (isShotgun ? 0.58 : 0.64) + (fx.longBarrel ? 0.24 : 0);
   const barrelRadius = fx.heavyBarrel ? 0.023 : isShotgun ? 0.02 : 0.0155;
 
-  // 1. Realistic Contoured Stock (or Boing Spring Stock!)
+  // 1. Realistic Contoured ExtrudeGeometry Stock (or Boing Spring Stock!)
   if (fx.springStock) {
     const springGroup = new THREE.Group();
     springGroup.position.set(0, -0.02, 0.14);
@@ -155,59 +155,86 @@ export function buildWeaponMesh(weaponKey, loadoutForWeapon) {
     refs.springGroup = springGroup;
   } else {
     const useStockMat = fx.carbon ? darkMat : stockMat;
-    const stockBody = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.078, 0.3), useStockMat);
-    stockBody.position.set(0, -0.028, 0.26);
-    stockBody.rotation.x = 0.09;
-    // Raised Monte Carlo cheek rest & rubber recoil buttpad
-    const cheekRest = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.14, 6, 8), useStockMat);
-    cheekRest.rotation.x = Math.PI / 2;
-    cheekRest.position.set(-0.008, 0.01, 0.25);
-    const buttPad = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.092, 0.02), darkMat);
-    buttPad.position.set(0, -0.038, 0.415);
-    buttPad.rotation.x = 0.09;
-    const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.075, 6, 8), useStockMat);
-    grip.position.set(0, -0.055, 0.105);
-    grip.rotation.x = -0.38;
-    root.add(stockBody, cheekRest, buttPad, grip);
+    const stockShape = new THREE.Shape();
+    // Side profile (x = Z backward from receiver, y = height)
+    stockShape.moveTo(-0.04, 0.018);
+    stockShape.lineTo(0.06, 0.015);
+    stockShape.quadraticCurveTo(0.11, 0.028, 0.16, 0.032); // Monte Carlo comb rise
+    stockShape.lineTo(0.39, 0.014); // Top of buttstock
+    stockShape.quadraticCurveTo(0.415, -0.04, 0.395, -0.105); // Curved buttplate
+    stockShape.lineTo(0.175, -0.052); // Lower toe to wrist
+    stockShape.quadraticCurveTo(0.145, -0.045, 0.125, -0.095); // Pistol grip back
+    stockShape.lineTo(0.085, -0.098); // Pistol grip bottom
+    stockShape.quadraticCurveTo(0.075, -0.045, 0.045, -0.025); // Grip front to receiver
+    stockShape.lineTo(-0.04, -0.02);
+    stockShape.closePath();
+
+    const stockGeo = new THREE.ExtrudeGeometry(stockShape, {
+      depth: 0.028,
+      bevelEnabled: true,
+      bevelThickness: 0.009,
+      bevelSize: 0.008,
+      bevelSegments: 3
+    });
+    stockGeo.translate(0, 0, -0.014);
+    const stockMesh = new THREE.Mesh(stockGeo, useStockMat);
+    stockMesh.rotation.y = -Math.PI / 2;
+    root.add(stockMesh);
+
+    const buttPad = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.115, 0.018), darkMat);
+    buttPad.position.set(0, -0.046, 0.405);
+    buttPad.rotation.x = 0.08;
+    root.add(buttPad);
   }
 
   // 2. Sculpted Receiver, Picatinny Rail, Ejection Port & Curved Trigger
-  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.068, 0.26), metalMat);
-  receiver.position.set(0, 0.016, -0.02);
-  const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.22), darkMat);
-  topRail.position.set(0, 0.054, -0.02);
-  const ejectPort = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.022, 0.085), chromeMat);
-  ejectPort.position.set(0.024, 0.024, -0.02);
-  const trigGuard = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 6, 12), darkMat);
+  const receiver = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.25, 12), metalMat);
+  receiver.rotation.x = Math.PI / 2;
+  receiver.scale.set(0.92, 1, 1.15);
+  receiver.position.set(0, 0.018, -0.02);
+  const lowerReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.036, 0.23), metalMat);
+  lowerReceiver.position.set(0, 0.004, -0.02);
+
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.01, 0.21), darkMat);
+  topRail.position.set(0, 0.052, -0.02);
+  for (let i = 0; i < 8; i++) {
+    const notch = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.005, 0.01), darkMat);
+    notch.position.set(0, 0.058, 0.06 - i * 0.022);
+    root.add(notch);
+  }
+
+  const ejectPort = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.02, 0.085), chromeMat);
+  ejectPort.position.set(0.022, 0.024, -0.02);
+  const trigGuard = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.004, 7, 14), darkMat);
   trigGuard.rotation.y = Math.PI / 2;
-  trigGuard.position.set(0, -0.03, 0.03);
-  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.022, 0.008), chromeMat);
-  trigger.position.set(0, -0.026, 0.032);
-  trigger.rotation.x = 0.25;
-  root.add(receiver, topRail, ejectPort, trigGuard, trigger);
+  trigGuard.position.set(0, -0.028, 0.03);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.022, 0.007), chromeMat);
+  trigger.position.set(0, -0.024, 0.032);
+  trigger.rotation.x = 0.28;
+  root.add(receiver, lowerReceiver, topRail, ejectPort, trigGuard, trigger);
 
   if (!isShotgun) {
-    const boltBody = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.09, 10), chromeMat);
+    const boltBody = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.095, 12), chromeMat);
     boltBody.rotation.x = Math.PI / 2;
-    boltBody.position.set(0.018, 0.028, 0.0);
-    const boltStem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.048, 8), chromeMat);
+    boltBody.position.set(0.017, 0.028, 0.0);
+    const boltStem = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.048, 8), chromeMat);
     boltStem.rotation.z = Math.PI / 2;
     boltStem.position.set(0.038, 0.026, 0.032);
-    const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), darkMat);
-    boltKnob.position.set(0.064, 0.02, 0.032);
+    const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 12, 10), darkMat);
+    boltKnob.position.set(0.064, 0.019, 0.032);
     root.add(boltBody, boltStem, boltKnob);
   }
 
-  // 3. Realistic Rounded Forend / Ribbed Shotgun Pump
+  // 3. Realistic Contoured Forend / Ribbed Shotgun Pump
   const forendMat = fx.carbon ? darkMat : stockMat;
   if (isShotgun) {
-    const pump = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.19, 6, 10), forendMat);
+    const pump = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.19, 8, 12), forendMat);
     pump.rotation.x = Math.PI / 2;
     pump.position.set(0, -0.006, -0.29);
     root.add(pump);
-    for (let r = 0; r < 5; r++) {
-      const groove = new THREE.Mesh(new THREE.TorusGeometry(0.0265, 0.003, 5, 12), darkMat);
-      groove.position.set(0, -0.006, -0.23 - r * 0.03);
+    for (let r = 0; r < 6; r++) {
+      const groove = new THREE.Mesh(new THREE.TorusGeometry(0.0258, 0.003, 6, 14), darkMat);
+      groove.position.set(0, -0.006, -0.22 - r * 0.027);
       root.add(groove);
     }
     [-0.018, 0.018].forEach((bx) => {
@@ -217,22 +244,31 @@ export function buildWeaponMesh(weaponKey, loadoutForWeapon) {
       root.add(bar);
     });
   } else {
-    const forend = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.28, 6, 10), forendMat);
+    const forend = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.3, 8, 12), forendMat);
     forend.rotation.x = Math.PI / 2;
-    forend.scale.set(0.95, 1, 0.78);
-    forend.position.set(0, -0.004, -0.27);
-    root.add(forend);
+    forend.scale.set(0.92, 1, 0.78);
+    forend.position.set(0, -0.003, -0.27);
+    const forendTip = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 8), darkMat);
+    forendTip.scale.set(0.92, 0.78, 1.2);
+    forendTip.position.set(0, -0.003, -0.43);
+    root.add(forend, forendTip);
   }
 
   // 4. Stepped Tapered Barrel (+ Ventilated Rib on Shotgun)
   const barrelZ = -0.14 - barrelLen / 2;
+  const barrelChamber = new THREE.Mesh(
+    new THREE.CylinderGeometry(barrelRadius * 1.28, barrelRadius * 1.35, 0.12, 16),
+    metalMat
+  );
+  barrelChamber.rotation.x = Math.PI / 2;
+  barrelChamber.position.set(0, 0.036, -0.2);
   const barrel = new THREE.Mesh(
     new THREE.CylinderGeometry(barrelRadius, barrelRadius * 1.18, barrelLen, 16),
     metalMat
   );
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0.036, barrelZ);
-  root.add(barrel);
+  root.add(barrelChamber, barrel);
 
   const muzzleZ = -0.14 - barrelLen;
   const crown = new THREE.Mesh(
@@ -244,8 +280,8 @@ export function buildWeaponMesh(weaponKey, loadoutForWeapon) {
   root.add(crown);
 
   if (isShotgun) {
-    const ventRib = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.008, barrelLen - 0.04), darkMat);
-    ventRib.position.set(0, 0.056, barrelZ);
+    const ventRib = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.007, barrelLen - 0.04), darkMat);
+    ventRib.position.set(0, 0.055, barrelZ);
     root.add(ventRib);
 
     const magTubeLen =
@@ -255,7 +291,9 @@ export function buildWeaponMesh(weaponKey, loadoutForWeapon) {
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, magTubeLen, 12), darkMat);
     tube.rotation.x = Math.PI / 2;
     tube.position.set(0, 0.004, -0.14 - magTubeLen / 2);
-    root.add(tube);
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.046, 0.016), metalMat);
+    clamp.position.set(0, 0.02, -0.14 - magTubeLen + 0.03);
+    root.add(tube, clamp);
   }
 
   refs.muzzleLocalPos.set(0, 0.036, muzzleZ - 0.06);
